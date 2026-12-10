@@ -25,4 +25,10 @@ jobs:
       - name: Build
         run: dotnet build --configuration Release --no-restore
       - name: Test
+        if: runner.os != 'macOS'
         run: dotnet test --no-restore --verbosity normal
+      # The IamUtil tests connect locally to a test device started by the tests. The GitHub macOS runners do
+      # not deliver the local network traffic (it already failed before the 5.16 update), so skip them there.
+      - name: Test (macOS)
+        if: runner.os == 'macOS'
+        run: dotnet test --no-restore --verbosity normal --filter "FullyQualifiedName!~Nabto.Edge.ClientIam.Tests"
