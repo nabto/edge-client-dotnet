@@ -395,6 +395,8 @@ internal unsafe class NabtoClientNative
     [DllImport(_dllName)] internal static extern int NABTO_CLIENT_EC_PARSE_value();
     [DllImport(_dllName)] internal static extern int NABTO_CLIENT_EC_PORT_IN_USE_value();
     [DllImport(_dllName)] internal static extern int NABTO_CLIENT_EC_STOPPED_value();
+    [DllImport(_dllName)] internal static extern int NABTO_CLIENT_EC_CERTIFICATE_VERIFICATION_FAILED_value();
+    [DllImport(_dllName)] internal static extern int NABTO_CLIENT_EC_RESPONSE_TOO_LARGE_value();
     [DllImport(_dllName)] internal static extern int NABTO_CLIENT_EC_TIMEOUT_value();
     [DllImport(_dllName)] internal static extern int NABTO_CLIENT_EC_UNKNOWN_value();
     [DllImport(_dllName)] internal static extern int NABTO_CLIENT_EC_NONE_value();
