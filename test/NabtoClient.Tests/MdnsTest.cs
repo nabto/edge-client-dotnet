@@ -48,6 +48,12 @@ public class MdnsTest
     [Fact]
     public async Task TestMdnsScan()
     {
+        // macOS (the GitHub macOS runners in particular) does not deliver the local multicast traffic to
+        // the test process, so the scan is opt in there with NABTO_TEST_LOCAL_MDNS_DEVICE=1.
+        if (OperatingSystem.IsMacOS() && Environment.GetEnvironmentVariable("NABTO_TEST_LOCAL_MDNS_DEVICE") != "1")
+        {
+            return;
+        }
         var client = Nabto.Edge.Client.INabtoClient.Create();
         using var testDevice = new TestDeviceRunner();
         var mdnsScanner = client.CreateMdnsScanner();
