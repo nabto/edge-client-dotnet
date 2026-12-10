@@ -150,6 +150,20 @@ public class NabtoClientError
 
     /**
      * <summary>
+     * The TLS certificate of the basestation could not be verified.
+     * </summary>
+     */
+    public static int CERTIFICATE_VERIFICATION_FAILED = Nabto.Edge.Client.Impl.NabtoClientNative.NABTO_CLIENT_EC_CERTIFICATE_VERIFICATION_FAILED_value();
+
+    /**
+     * <summary>
+     * A CoAP response payload is larger than 1 MiB.
+     * </summary>
+     */
+    public static int RESPONSE_TOO_LARGE = Nabto.Edge.Client.Impl.NabtoClientNative.NABTO_CLIENT_EC_RESPONSE_TOO_LARGE_value();
+
+    /**
+     * <summary>
      * A timeout occurred before the operation completed.
      * </summary>
      */
