@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.11.0] - 2026-12-11
 
 ### Added
 
@@ -18,7 +18,7 @@
 
 * An async operation (connect, CoAP request, stream or tunnel operation) started while the client was being disposed on another thread could hang forever. Operations on a stopped client now fail with `STOPPED`. Uses `nabto_client_future_set_callback2`, `nabto_client_stop2` and `nabto_client_free2` instead of the deprecated functions.
 
-## [1.1.0] - 2026-12-10
+## [0.10.0] - 2026-12-10
 
 ### Changed
 
@@ -29,7 +29,7 @@
 
 * Error codes `CERTIFICATE_VERIFICATION_FAILED` and `RESPONSE_TOO_LARGE` in `NabtoClientError`.
 
-## [1.0.0] - 2023-08-17
+## [0.9.0] - 2023-08-17
 
 ### Added
 
