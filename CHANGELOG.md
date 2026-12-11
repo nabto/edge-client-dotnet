@@ -1,5 +1,18 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+* `ConnectionEvent.WaitingForAttach`, emitted while a connect waits for the device to attach to the basestation (requires `IgnoreDeviceNotAttached`). Previously this event was dropped.
+* Connection options `IgnoreDeviceNotAttached`, `ConnectTimeout` and `MdnsTimeout` in `ConnectionOptions`.
+* `IConnection.GetDirectCandidatesChannelErrorCode()`. Classes implementing `IConnection` outside this library (e.g. test doubles) must add this method.
+
+### Changed
+
+* Log messages passed to the logger from `SetLogger` now include the SDK module, and the message is passed as a structured argument, so braces in SDK log messages no longer break formatting.
+* Unknown connection events are logged as a warning instead of being dropped silently.
+
 ## [1.1.0] - 2026-12-10
 
 ### Changed

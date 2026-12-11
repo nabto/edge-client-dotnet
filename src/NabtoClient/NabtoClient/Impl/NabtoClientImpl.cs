@@ -9,6 +9,8 @@ public class NabtoClientImpl : Nabto.Edge.Client.INabtoClient
     private IntPtr _handle;
     private NabtoClientNative.LogCallbackFunc? _logCallback;
 
+    internal ILogger? Logger { get; private set; }
+
     internal bool _disposed;
 
     internal static NabtoClientImpl Create()
@@ -129,11 +131,14 @@ public class NabtoClientImpl : Nabto.Edge.Client.INabtoClient
         {
             throw NabtoExceptionFactory.Create(ec);
         }
+        Logger = logger;
         _logCallback = (IntPtr logMessage, IntPtr ptr) =>
         {
             LogLevel l = NabtoLogLevelToLogLevel(NabtoClientNative.nabto_client_log_message_get_severity(logMessage));
+            string module = NabtoClientNative.nabto_client_log_message_get_module(logMessage);
             string message = NabtoClientNative.nabto_client_log_message_get_message(logMessage);
-            Microsoft.Extensions.Logging.LoggerExtensions.Log(logger, l, message);
+            // Pass the message as an argument, not as the template, so braces in it are not parsed as placeholders.
+            Microsoft.Extensions.Logging.LoggerExtensions.Log(logger, l, "[{Module}] {Message}", module, message);
         };
         ec = NabtoClientNative.nabto_client_set_log_callback(GetHandle(), _logCallback, IntPtr.Zero);
         //ec = NabtoClientNative.nabto_client_set_log_callback(GetHandle(), (ref NabtoClientNative.LogMessage logMessage, IntPtr ptr) =>  Microsoft.Extensions.Logging.LoggerExtensions.Log(logger, NabtoLogLevelToLogLevel(logMessage.severity), logMessage.message), IntPtr.Zero);

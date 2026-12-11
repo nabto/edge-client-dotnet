@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using System.Runtime.InteropServices;
 
 namespace Nabto.Edge.Client.Impl;
@@ -29,6 +30,8 @@ internal class ConnectionEventsListenerImpl : IDisposable, IAsyncDisposable
 
     private FutureImpl _connectionEventsFuture;
 
+    private NabtoClientImpl _client;
+
     private Task _eventsListenerTask;
 
     private bool _disposed;
@@ -55,6 +58,7 @@ internal class ConnectionEventsListenerImpl : IDisposable, IAsyncDisposable
     public ConnectionEventsListenerImpl(ConnectionImpl connection, Nabto.Edge.Client.Impl.NabtoClientImpl client)
     {
         _connection = new System.WeakReference<ConnectionImpl>(connection);
+        _client = client;
 
         _listener = ListenerImpl.Create(client);
         _connectionEventsFuture = FutureImpl.Create(client);
@@ -108,9 +112,13 @@ internal class ConnectionEventsListenerImpl : IDisposable, IAsyncDisposable
                 {
                     connection?.DispatchConnectionEvent(Nabto.Edge.Client.IConnection.ConnectionEvent.ChannelChanged);
                 }
+                else if (connectionEvent == NabtoClientNative.NABTO_CLIENT_CONNECTION_EVENT_WAITING_FOR_ATTACH_value())
+                {
+                    connection?.DispatchConnectionEvent(Nabto.Edge.Client.IConnection.ConnectionEvent.WaitingForAttach);
+                }
                 else
                 {
-                    // TODO log error
+                    _client.Logger?.LogWarning("Ignoring unknown connection event {ConnectionEvent}", connectionEvent);
                 }
             }
             else if (ec == Nabto.Edge.Client.NabtoClientError.STOPPED)
