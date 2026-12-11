@@ -74,14 +74,19 @@ class FutureImpl : IDisposable, IAsyncDisposable
         {
             throw new Exception("Already waiting for a callback on the future.");
         }
+        AssertClientIsAlive();
         _waitTask = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
         var task = _waitTask.Task;
 
         GCHandle handle = GCHandle.Alloc(this);
         _gcHandle = handle;
 
-        AssertClientIsAlive();
-        NabtoClientNative.nabto_client_future_set_callback(_handle, _callbackHandler, GCHandle.ToIntPtr(handle));
+        int ec = NabtoClientNative.nabto_client_future_set_callback2(_handle, _callbackHandler, GCHandle.ToIntPtr(handle));
+        if (ec != NabtoClientError.OK)
+        {
+            // The callback is never called, e.g. STOPPED if the client is stopped.
+            HandleCallback(ec);
+        }
 
         return task;
     }

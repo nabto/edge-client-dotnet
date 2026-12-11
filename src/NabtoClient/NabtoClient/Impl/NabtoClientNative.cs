@@ -27,10 +27,10 @@ internal unsafe class NabtoClientNative
     internal static extern IntPtr nabto_client_new();
 
     [DllImport(_dllName, CharSet = CharSet.Ansi, ExactSpelling = true)]
-    internal static extern void nabto_client_free(IntPtr context);
+    internal static extern int nabto_client_free2(IntPtr context);
 
     [DllImport(_dllName, CharSet = CharSet.Ansi, ExactSpelling = true)]
-    internal static extern void nabto_client_stop(IntPtr context);
+    internal static extern int nabto_client_stop2(IntPtr context);
 
     [DllImport(_dllName, CharSet = CharSet.Ansi, ExactSpelling = true, EntryPoint = "nabto_client_create_private_key")]
     internal static extern int nabto_client_create_private_key_native(IntPtr context, out byte* privateKey);
@@ -191,7 +191,7 @@ internal unsafe class NabtoClientNative
     internal delegate void FutureCallbackFunc(IntPtr future, int ec, IntPtr userData);
 
     [DllImport(_dllName, CharSet = CharSet.Ansi, ExactSpelling = true)]
-    internal static extern void nabto_client_future_set_callback(IntPtr future, [MarshalAs(UnmanagedType.FunctionPtr)] FutureCallbackFunc cb, IntPtr userData);
+    internal static extern int nabto_client_future_set_callback2(IntPtr future, [MarshalAs(UnmanagedType.FunctionPtr)] FutureCallbackFunc cb, IntPtr userData);
 
 
     /*************
