@@ -105,4 +105,19 @@ public class TestDevices
             Remote = false
         };
     }
+
+    // A device registered in the basestation which is never attached. It is the device of the
+    // test-devices/config/localPairPasswordOpen config, which only run-all.sh starts (attached), so
+    // the tests using this device fail while run-all.sh is running.
+    public static TestDevice GetNotAttachedDevice()
+    {
+        return new TestDevice
+        {
+            ProductId = "pr-fatqcwj9",
+            DeviceId = "de-aiywxrjr",
+            ServerKey = "sk-9c826d2ebb4343a789b280fe22b98305",
+            ServerConnectToken = "RTLRgFXLwCsk",
+            Local = false
+        };
+    }
 }

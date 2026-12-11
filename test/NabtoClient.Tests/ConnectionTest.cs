@@ -242,6 +242,82 @@ public class ConnectionTest
     }
 
     [Fact]
+    public async Task TestConnectNotAttached()
+    {
+        var waitingForAttach = false;
+        var client = INabtoClient.Create();
+        var connection = client.CreateConnection();
+        connection.ConnectionEventHandlers += ((e) =>
+        {
+            if (e == IConnection.ConnectionEvent.WaitingForAttach) { waitingForAttach = true; }
+        });
+        connection.SetOptions(TestDevices.GetNotAttachedDevice().GetConnectOptions());
+        connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
+        var ex = await Assert.ThrowsAsync<NabtoException>(() => connection.ConnectAsync());
+        Assert.Equal(NabtoClientError.NO_CHANNELS, ex.ErrorCode);
+        Assert.Equal(NabtoClientError.NOT_ATTACHED, connection.GetRemoteChannelErrorCode());
+        Assert.False(waitingForAttach);
+    }
+
+    [Fact]
+    public async Task TestConnectWaitingForAttach()
+    {
+        var waitingForAttach = new TaskCompletionSource<bool>();
+        var client = INabtoClient.Create();
+        var connection = client.CreateConnection();
+        connection.ConnectionEventHandlers += ((e) =>
+        {
+            if (e == IConnection.ConnectionEvent.WaitingForAttach) { waitingForAttach.TrySetResult(true); }
+        });
+        connection.SetOptions(TestDevices.GetNotAttachedDevice().GetConnectOptions());
+        // The event is emitted when the basestation reports that the device is not attached, which can
+        // take a while on a cold start, so do not race it against a short connect timeout.
+        connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey(), IgnoreDeviceNotAttached = true, ConnectTimeout = 30000 });
+        var connectTask = connection.ConnectAsync();
+        Assert.True(waitingForAttach.Task.Wait(20000));
+        connection.Stop();
+        var ex = await Assert.ThrowsAsync<NabtoException>(() => connectTask);
+        Assert.Equal(NabtoClientError.STOPPED, ex.ErrorCode);
+    }
+
+    [Fact]
+    public async Task TestConnectWaitingForAttachTimeout()
+    {
+        var client = INabtoClient.Create();
+        var connection = client.CreateConnection();
+        connection.SetOptions(TestDevices.GetNotAttachedDevice().GetConnectOptions());
+        connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey(), IgnoreDeviceNotAttached = true, ConnectTimeout = 2000 });
+        var ex = await Assert.ThrowsAsync<NabtoException>(() => connection.ConnectAsync());
+        Assert.Equal(NabtoClientError.TIMEOUT, ex.ErrorCode);
+    }
+
+    [Fact]
+    public async Task TestGetDirectCandidatesChannelErrorCode()
+    {
+        // Direct candidates are not enabled, so the channel is never used.
+        var client = INabtoClient.Create();
+        var connection = client.CreateConnection();
+        var device = TestDevices.GetCoapDevice();
+        connection.SetOptions(device.GetConnectOptions());
+        connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
+        await connection.ConnectAsync();
+        Assert.Equal(NabtoClientError.NONE, connection.GetDirectCandidatesChannelErrorCode());
+        await connection.CloseAsync();
+    }
+
+    [Fact]
+    public void TestGetOptionsAttachAndTimeouts()
+    {
+        var client = INabtoClient.Create();
+        var connection = client.CreateConnection();
+        connection.SetOptions(new ConnectionOptions { IgnoreDeviceNotAttached = true, ConnectTimeout = 4242, MdnsTimeout = 1234 });
+        var options = connection.GetOptions();
+        Assert.True(options.IgnoreDeviceNotAttached);
+        Assert.Equal(4242, options.ConnectTimeout);
+        Assert.Equal(1234, options.MdnsTimeout);
+    }
+
+    [Fact]
     public async Task TestStop()
     {
         var client = INabtoClient.Create();

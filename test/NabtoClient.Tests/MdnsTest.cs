@@ -63,6 +63,11 @@ public class MdnsTest
         MdnsResult? res = null;
         IMdnsScanner.ResultHandler handler = (MdnsResult result) =>
         {
+            // Other test devices (e.g. those of the IamUtil tests running in parallel) are also announced.
+            if (result.DeviceId != testDevice.DeviceId)
+            {
+                return;
+            }
             res = result;
             invoked = true;
             mdnsScanner.Stop();

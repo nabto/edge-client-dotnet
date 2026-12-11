@@ -71,6 +71,15 @@ internal unsafe class NabtoClientNative
         return constCharPointerToString(nabto_client_log_message_get_message_native(logMessage));
     }
 
+    [DllImport(_dllName, CharSet = CharSet.Ansi, ExactSpelling = true, EntryPoint = "nabto_client_log_message_get_module")]
+    static extern byte* nabto_client_log_message_get_module_native(IntPtr logMessage);
+
+    internal static string nabto_client_log_message_get_module(IntPtr logMessage)
+    {
+        byte* module = nabto_client_log_message_get_module_native(logMessage);
+        return module == null ? "" : constCharPointerToString(module);
+    }
+
 
     /***************
      * Connections *
@@ -164,6 +173,9 @@ internal unsafe class NabtoClientNative
 
     [DllImport(_dllName, CharSet = CharSet.Ansi, ExactSpelling = true)]
     internal static extern int NABTO_CLIENT_CONNECTION_EVENT_CHANNEL_CHANGED_value();
+
+    [DllImport(_dllName, CharSet = CharSet.Ansi, ExactSpelling = true)]
+    internal static extern int NABTO_CLIENT_CONNECTION_EVENT_WAITING_FOR_ATTACH_value();
 
 
 

@@ -92,6 +92,21 @@ public class ConnectionOptions
      * <summary>Use the legacy (pre Nabto Edge 5.2) protocol for local discovery.</summary>
      */
     public bool? ScanLocalConnect { get; set; }
+
+    /**
+     * <summary>If the device is not attached to the basestation, keep waiting for it to attach instead of failing the connect with `NOT_ATTACHED`. While waiting, the connection emits the <c>WaitingForAttach</c> event. Use <c>ConnectTimeout</c> to bound the wait.</summary>
+     */
+    public bool? IgnoreDeviceNotAttached { get; set; }
+
+    /**
+     * <summary>Timeout for the whole connect operation in milliseconds.</summary>
+     */
+    public int? ConnectTimeout { get; set; }
+
+    /**
+     * <summary>Timeout for discovering the device using mDNS in milliseconds.</summary>
+     */
+    public int? MdnsTimeout { get; set; }
 }
 
 /**
@@ -124,7 +139,12 @@ public interface IConnection : IDisposable, IAsyncDisposable
         /**
          * <summary>The underlying channel has changed, e.g. from relay to P2P.</summary>
          */
-        ChannelChanged
+        ChannelChanged,
+
+        /**
+         * <summary>The device is not attached to the basestation and the connect is waiting for it to attach. Only emitted when the <c>IgnoreDeviceNotAttached</c> option is enabled.</summary>
+         */
+        WaitingForAttach
     }
 
     /**
@@ -383,6 +403,15 @@ public interface IConnection : IDisposable, IAsyncDisposable
      * <returns>the remote channel error code</returns>
      */
     public int GetRemoteChannelErrorCode();
+
+    /**
+     * <summary>
+     * Get underlying error code on the direct candidates channel.
+     * </summary>
+     *
+     * <returns>the direct candidates channel error code</returns>
+     */
+    public int GetDirectCandidatesChannelErrorCode();
 
     /**
      * <summary>
