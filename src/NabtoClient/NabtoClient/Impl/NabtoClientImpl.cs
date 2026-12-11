@@ -54,8 +54,27 @@ public class NabtoClientImpl : Nabto.Edge.Client.INabtoClient
     {
         if (!_disposed)
         {
-            NabtoClientNative.nabto_client_free(_handle);
+            int ec = NabtoClientNative.nabto_client_free2(_handle);
+            if (ec != NabtoClientError.OK)
+            {
+                // COULD_BLOCK: called from an SDK callback thread, nothing is freed.
+                if (disposing)
+                {
+                    throw NabtoExceptionFactory.Create(ec);
+                }
+                return;
+            }
             _disposed = true;
+        }
+    }
+
+    /// <inheritdoc/>
+    public void Stop()
+    {
+        int ec = NabtoClientNative.nabto_client_stop2(GetHandle());
+        if (ec != NabtoClientError.OK)
+        {
+            throw NabtoExceptionFactory.Create(ec);
         }
     }
 

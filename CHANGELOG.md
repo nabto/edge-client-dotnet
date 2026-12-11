@@ -7,11 +7,16 @@
 * `ConnectionEvent.WaitingForAttach`, emitted while a connect waits for the device to attach to the basestation (requires `IgnoreDeviceNotAttached`). Previously this event was dropped.
 * Connection options `IgnoreDeviceNotAttached`, `ConnectTimeout` and `MdnsTimeout` in `ConnectionOptions`.
 * `IConnection.GetDirectCandidatesChannelErrorCode()`. Classes implementing `IConnection` outside this library (e.g. test doubles) must add this method.
+* `INabtoClient.Stop()`, which stops the client: pending and later operations fail with `STOPPED`. Classes implementing `INabtoClient` outside this library must add this method.
 
 ### Changed
 
 * Log messages passed to the logger from `SetLogger` now include the SDK module, and the message is passed as a structured argument, so braces in SDK log messages no longer break formatting.
 * Unknown connection events are logged as a warning instead of being dropped silently.
+
+### Fixed
+
+* An async operation (connect, CoAP request, stream or tunnel operation) started while the client was being disposed on another thread could hang forever. Operations on a stopped client now fail with `STOPPED`. Uses `nabto_client_future_set_callback2`, `nabto_client_stop2` and `nabto_client_free2` instead of the deprecated functions.
 
 ## [1.1.0] - 2026-12-10
 
