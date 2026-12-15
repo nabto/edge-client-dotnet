@@ -1,4 +1,6 @@
 ### Changed
+ * `IStream.ReadSomeAsync` and `ReadAllAsync` throw `ArgumentOutOfRangeException`
+   for a negative size.
  * The SDK log level now follows the levels the logger has enabled (via
    `ILogger.IsEnabled`), instead of always being `trace`, so log levels the
    logger drops are not produced and formatted at all.

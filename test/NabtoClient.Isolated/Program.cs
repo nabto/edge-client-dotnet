@@ -27,6 +27,7 @@ try
         case "concurrent-dispose": await Scenarios.ConcurrentDispose(int.Parse(args[1])); break;
         case "free-order": await Scenarios.FreeOrder(); break;
         case "close-then-dispose": await Scenarios.CloseThenDispose(int.Parse(args[1])); break;
+        case "write-during-collections": await Scenarios.WriteDuringCollections(int.Parse(args[1]), int.Parse(args[2])); break;
         default:
             Console.Error.WriteLine($"unknown scenario {args[0]}");
             return 2;
@@ -209,6 +210,44 @@ static class Scenarios
             var connection = await ConnectAsync(client);
             await connection.CloseAsync();
             connection.Dispose();
+        }
+    }
+
+    // B25: WriteAsync did not use its native buffer after awaiting the write, so in Release builds
+    // the buffer could be finalized, and its memory freed, while the SDK was still sending it. The
+    // stream device echoes, so the data read back shows whether the buffer was intact.
+    public static async Task WriteDuringCollections(int rounds, int size)
+    {
+        using var client = INabtoClient.Create();
+        using var connection = await ConnectAsync(client);
+        using var stream = connection.CreateStream();
+        await stream.OpenAsync(42);
+        var random = new Random(42);
+        for (int round = 0; round < rounds; round++)
+        {
+            var data = new byte[size];
+            random.NextBytes(data);
+            var write = stream.WriteAsync(data);
+            while (!write.IsCompleted)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                // Reuse the freed memory, so a use after free sends different bytes.
+                for (int i = 0; i < 64; i++)
+                {
+                    var garbage = System.Runtime.InteropServices.Marshal.AllocHGlobal(size);
+                    unsafe { new Span<byte>((void*)garbage, size).Fill(0xee); }
+                    System.Runtime.InteropServices.Marshal.FreeHGlobal(garbage);
+                }
+            }
+            await write;
+            var echo = await stream.ReadAllAsync(size);
+            if (!echo.AsSpan().SequenceEqual(data))
+            {
+                int first = 0;
+                while (echo[first] == data[first]) first++;
+                throw new Exception($"round {round}: the echoed data differs from what was written, first at byte {first}");
+            }
         }
     }
 
