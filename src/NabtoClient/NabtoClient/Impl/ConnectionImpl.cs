@@ -45,6 +45,7 @@ public class ConnectionImpl : Nabto.Edge.Client.IConnection
         {
             throw new AllocationException("Could not allocate Connection");
         }
+        LiveNativeObjects.HandleCreated();
         return new ConnectionImpl(client, ptr);
     }
 
@@ -314,6 +315,7 @@ public class ConnectionImpl : Nabto.Edge.Client.IConnection
             }
             Stop();
             NabtoClientNative.nabto_client_connection_free(_handle);
+            LiveNativeObjects.HandleFreed();
             _disposed = true;
         }
     }

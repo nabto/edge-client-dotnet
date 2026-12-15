@@ -13,6 +13,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="NabtoClient.Tests" />
+    <InternalsVisibleTo Include="IamUtil.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Content Condition="$([MSBuild]::IsOSPlatform('Linux')) AND '$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)' == 'X64'" Include="..\..\native_libraries\lib\linux-x86_64\libnabto_client.so">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>

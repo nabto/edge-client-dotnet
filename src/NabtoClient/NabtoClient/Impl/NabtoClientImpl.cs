@@ -20,6 +20,7 @@ public class NabtoClientImpl : Nabto.Edge.Client.INabtoClient
         {
             throw new AllocationException("Could not allocate NabtoClient");
         }
+        LiveNativeObjects.HandleCreated();
         return new NabtoClientImpl(ptr);
     }
 
@@ -64,6 +65,7 @@ public class NabtoClientImpl : Nabto.Edge.Client.INabtoClient
                 }
                 return;
             }
+            LiveNativeObjects.HandleFreed();
             _disposed = true;
         }
     }

@@ -33,6 +33,7 @@ internal class ListenerImpl
         {
             throw new AllocationException("Could not allocate Listener");
         }
+        LiveNativeObjects.HandleCreated();
         return new ListenerImpl(client, ptr);
     }
 
@@ -89,6 +90,7 @@ internal class ListenerImpl
         if (!_disposed)
         {
             NabtoClientNative.nabto_client_listener_free(_handle);
+            LiveNativeObjects.HandleFreed();
             _disposed = true;
         }
     }

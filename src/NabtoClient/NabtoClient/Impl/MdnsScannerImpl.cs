@@ -113,9 +113,11 @@ internal class MdnsScannerImpl : Nabto.Edge.Client.IMdnsScanner
 
             if (ec == 0)
             {
+                LiveNativeObjects.HandleCreated();
                 MdnsResultImpl r = MdnsResultImpl.Create(mdnsResult.Impl);
                 Handlers?.Invoke(r);
                 NabtoClientNative.nabto_client_mdns_result_free(mdnsResult.Impl);
+                LiveNativeObjects.HandleFreed();
             }
             else if (ec == NabtoClientError.STOPPED)
             {
