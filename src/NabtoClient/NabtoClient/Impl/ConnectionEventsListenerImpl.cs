@@ -4,169 +4,118 @@ using System.Runtime.InteropServices;
 namespace Nabto.Edge.Client.Impl;
 using Nabto.Edge.Client.Impl.Interop;
 
-
+/// <summary>
+/// Reads a connection's events and passes them to its ConnectionEventHandlers. Holds the connection
+/// weakly, so it does not keep an unused connection alive.
+/// </summary>
 internal class ConnectionEventsListenerImpl : IDisposable, IAsyncDisposable
 {
-    private System.WeakReference<ConnectionImpl> _connection;
+    private static readonly int s_connected = NativeMethods.NABTO_CLIENT_CONNECTION_EVENT_CONNECTED_value();
+    private static readonly int s_closed = NativeMethods.NABTO_CLIENT_CONNECTION_EVENT_CLOSED_value();
+    private static readonly int s_channelChanged = NativeMethods.NABTO_CLIENT_CONNECTION_EVENT_CHANNEL_CHANGED_value();
+    private static readonly int s_waitingForAttach = NativeMethods.NABTO_CLIENT_CONNECTION_EVENT_WAITING_FOR_ATTACH_value();
 
-    private ListenerImpl _listener;
+    private readonly WeakReference<ConnectionImpl> _connection;
+    private readonly NabtoClientImpl _client;
+    private readonly NativeListener<int>? _listener;
 
-    private FutureImpl _connectionEventsFuture;
-
-    private NabtoClientImpl _client;
-
-    private Task _eventsListenerTask;
-
-    private bool _disposed;
-    private bool _stopped = false;
-
-    private void AssertConnectionIsAlive(ConnectionImpl connection)
-    {
-        if (connection._disposed)
-        {
-            throw new ObjectDisposedException("Connection", "The Connection instance associated with this ConnectionEventsListener instance has been disposed.");
-        }
-    }
-
-    private void AssertListenerIsAlive()
-    {
-        if (_listener._disposed)
-        {
-            throw new ObjectDisposedException("ConnectionEventsListener", "The Listener instance associated with this ConnectionEventsListener instance has been disposed.");
-        }
-    }
-
-
-    /// <inheritdoc />
     public ConnectionEventsListenerImpl(ConnectionImpl connection, Nabto.Edge.Client.Impl.NabtoClientImpl client)
     {
-        _connection = new System.WeakReference<ConnectionImpl>(connection);
+        _connection = new WeakReference<ConnectionImpl>(connection);
         _client = client;
 
-        _listener = ListenerImpl.Create(client);
-        _connectionEventsFuture = FutureImpl.Create(client);
-
-        AssertConnectionIsAlive(connection);
-        AssertListenerIsAlive();
-
-        NativeMethods.nabto_client_connection_events_init_listener(connection.Handle, _listener.Handle);
-        _eventsListenerTask = Task.Run(startListenEvents);
-    }
-
-    /// <inheritdoc />
-    public void Stop()
-    {
-        if (_stopped)
+        var listener = new NativeListener<int>(client, sizeof(int), RequestEvent, slot => Marshal.ReadInt32(slot));
+        int ec = NativeMethods.nabto_client_connection_events_init_listener(connection.Handle, listener.Handle);
+        if (ec != NabtoClientError.OK)
         {
+            // For example STOPPED when the client is stopped. The connection then gets no events.
+            listener.Dispose();
+            client.Logger?.LogWarning("Connection events are not available: {Error}", NabtoClientError.GetErrorString(ec));
             return;
         }
-        _stopped = true;
-        _listener.Stop();
+        _listener = listener;
+        _ = Task.Run(() => ListenAsync(listener));
     }
 
-    // An async method can't use pointers, so the call with the pointer to the slot is made here.
-    private static unsafe void RequestEvent(ListenerHandle listener, FutureHandle future, IntPtr eventSlot)
+    // The SDK writes the event to the slot when the future resolves.
+    private static unsafe void RequestEvent(ListenerHandle listener, FutureHandle future, IntPtr slot)
     {
-        NativeMethods.nabto_client_listener_connection_event(listener, future, (int*)eventSlot);
+        NativeMethods.nabto_client_listener_connection_event(listener, future, (int*)slot);
     }
 
-    /// <inheritdoc />
-    public async Task startListenEvents()
+    // Runs until the connection is stopped or collected. Nothing may escape from here: an exception
+    // from an event handler is logged, and the following events are still delivered.
+    private async Task ListenAsync(NativeListener<int> listener)
     {
-        // The SDK writes each event here when the future resolves, after the call which asked for it
-        // has returned, so it lives in native memory, which the garbage collector does not move.
-        IntPtr eventSlot = Marshal.AllocHGlobal(sizeof(int));
-        LiveNativeObjects.MemoryAllocated();
         try
         {
-            await ListenEventsAsync(eventSlot);
+            await foreach (int connectionEvent in listener.ReadAllAsync())
+            {
+                if (!_connection.TryGetTarget(out var connection))
+                {
+                    // Nobody can receive the events any more. Leaving the loop frees the listener.
+                    break;
+                }
+                Dispatch(connection, connectionEvent);
+            }
         }
-        finally
+        catch (Exception e)
         {
-            // Every way out of the loop is after the future resolved, so the SDK no longer writes here.
-            Marshal.FreeHGlobal(eventSlot);
-            LiveNativeObjects.MemoryFreed();
+            _client.Logger?.LogError(e, "Reading the connection events ended with an error");
         }
     }
 
-    private async Task ListenEventsAsync(IntPtr eventSlot)
+    private void Dispatch(ConnectionImpl connection, int connectionEvent)
     {
-        while (true)
+        IConnection.ConnectionEvent e;
+        if (connectionEvent == s_connected)
         {
-            AssertListenerIsAlive();
-            RequestEvent(_listener.Handle, _connectionEventsFuture.Handle, eventSlot);
-            var ec = await _connectionEventsFuture.WaitAsync();
-            if (ec == 0)
-            {
-                var connectionEvent = Marshal.ReadInt32(eventSlot);
-                ConnectionImpl? connection;
-                if (!_connection.TryGetTarget(out connection))
-                {
-                    return;
-                }
-                if (connectionEvent == NativeMethods.NABTO_CLIENT_CONNECTION_EVENT_CONNECTED_value())
-                {
-                    connection?.DispatchConnectionEvent(Nabto.Edge.Client.IConnection.ConnectionEvent.Connected);
-                }
-                else if (connectionEvent == NativeMethods.NABTO_CLIENT_CONNECTION_EVENT_CLOSED_value())
-                {
-                    connection?.DispatchConnectionEvent(Nabto.Edge.Client.IConnection.ConnectionEvent.Closed);
-                }
-                else if (connectionEvent == NativeMethods.NABTO_CLIENT_CONNECTION_EVENT_CHANNEL_CHANGED_value())
-                {
-                    connection?.DispatchConnectionEvent(Nabto.Edge.Client.IConnection.ConnectionEvent.ChannelChanged);
-                }
-                else if (connectionEvent == NativeMethods.NABTO_CLIENT_CONNECTION_EVENT_WAITING_FOR_ATTACH_value())
-                {
-                    connection?.DispatchConnectionEvent(Nabto.Edge.Client.IConnection.ConnectionEvent.WaitingForAttach);
-                }
-                else
-                {
-                    _client.Logger?.LogWarning("Ignoring unknown connection event {ConnectionEvent}", connectionEvent);
-                }
-            }
-            else if (ec == Nabto.Edge.Client.NabtoClientError.STOPPED)
-            {
-                _listener.Dispose();
-                _connectionEventsFuture.Dispose();
-                return;
-            }
+            e = IConnection.ConnectionEvent.Connected;
         }
+        else if (connectionEvent == s_closed)
+        {
+            e = IConnection.ConnectionEvent.Closed;
+        }
+        else if (connectionEvent == s_channelChanged)
+        {
+            e = IConnection.ConnectionEvent.ChannelChanged;
+        }
+        else if (connectionEvent == s_waitingForAttach)
+        {
+            e = IConnection.ConnectionEvent.WaitingForAttach;
+        }
+        else
+        {
+            _client.Logger?.LogWarning("Ignoring unknown connection event {ConnectionEvent}", connectionEvent);
+            return;
+        }
+
+        try
+        {
+            connection.DispatchConnectionEvent(e);
+        }
+        catch (Exception ex)
+        {
+            _client.Logger?.LogError(ex, "A connection event handler threw an exception on {ConnectionEvent}", e);
+        }
+    }
+
+    /// <summary>Stops reading events; the loop ends and frees the listener.</summary>
+    public void Stop()
+    {
+        _listener?.Stop();
     }
 
     /// <inheritdoc/>
     public void Dispose()
     {
-        Dispose(true);
-        GC.SuppressFinalize(this);
+        Stop();
     }
 
     /// <inheritdoc/>
     public ValueTask DisposeAsync()
     {
-        Dispose(true);
-        GC.SuppressFinalize(this);
+        Stop();
         return ValueTask.CompletedTask;
     }
-
-    /// <inheritdoc/>
-    ~ConnectionEventsListenerImpl()
-    {
-        Dispose(false);
-    }
-
-    /// <summary>Do the actual resource disposal here</summary>
-    protected void Dispose(bool disposing)
-    {
-        if (!_disposed)
-        {
-            if (disposing)
-            {
-                Stop();
-            }
-            _disposed = true;
-        }
-    }
-
-
-};
+}

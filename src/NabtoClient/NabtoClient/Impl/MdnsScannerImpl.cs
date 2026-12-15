@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 
@@ -38,29 +39,22 @@ internal class MdnsResultImpl : Nabto.Edge.Client.MdnsResult
 
 internal class MdnsScannerImpl : Nabto.Edge.Client.IMdnsScanner
 {
-    private Nabto.Edge.Client.Impl.NabtoClientImpl _client;
-    private ListenerImpl _listener;
-    private FutureImpl _future;
-    private string _subtype;
+    private readonly Nabto.Edge.Client.Impl.NabtoClientImpl _client;
+    private readonly string _subtype;
+    private NativeListener<MdnsResultImpl>? _listener;
     private bool _disposed;
-
-    private bool _stopped;
 
     /// <inheritdoc/>
     public Nabto.Edge.Client.IMdnsScanner.ResultHandler? Handlers { get; set; }
 
     internal static Nabto.Edge.Client.IMdnsScanner Create(Nabto.Edge.Client.Impl.NabtoClientImpl client, string subtype)
     {
-        var listener = ListenerImpl.Create(client);
-        var future = FutureImpl.Create(client);
-        return new MdnsScannerImpl(client, future, listener, subtype);
+        return new MdnsScannerImpl(client, subtype);
     }
 
-    private MdnsScannerImpl(Nabto.Edge.Client.Impl.NabtoClientImpl client, FutureImpl future, ListenerImpl listener, string subtype)
+    private MdnsScannerImpl(Nabto.Edge.Client.Impl.NabtoClientImpl client, string subtype)
     {
         _client = client;
-        _future = future;
-        _listener = listener;
         _subtype = subtype;
     }
 
@@ -71,94 +65,88 @@ internal class MdnsScannerImpl : Nabto.Edge.Client.IMdnsScanner
         {
             throw new ObjectDisposedException("MdnsScanner", "The MdnsScanner has been disposed.");
         }
-        int ec = NativeMethods.nabto_client_mdns_resolver_init_listener(_client.Handle, _listener.Handle, _subtype);
-        if (ec != 0)
+        if (_listener != null)
         {
+            throw new InvalidOperationException("The MdnsScanner has already been started. Create a new scanner to scan again.");
+        }
+        var listener = new NativeListener<MdnsResultImpl>(_client, IntPtr.Size, RequestResult, ReadResult);
+        int ec = NativeMethods.nabto_client_mdns_resolver_init_listener(_client.Handle, listener.Handle, _subtype);
+        if (ec != NabtoClientError.OK)
+        {
+            listener.Dispose();
             throw NabtoExceptionFactory.Create(ec);
         }
-        StartListen();
+        _listener = listener;
+        _ = Task.Run(() => ListenAsync(listener));
+    }
+
+    // Runs until the scanner is stopped. Nothing may escape from here: an exception from a result
+    // handler is logged and the scan goes on.
+    private async Task ListenAsync(NativeListener<MdnsResultImpl> listener)
+    {
+        try
+        {
+            await foreach (var result in listener.ReadAllAsync())
+            {
+                try
+                {
+                    Handlers?.Invoke(result);
+                }
+                catch (Exception e)
+                {
+                    _client.Logger?.LogError(e, "An mDNS result handler threw an exception");
+                }
+            }
+        }
+        catch (Exception e)
+        {
+            _client.Logger?.LogError(e, "The mDNS scan ended with an error");
+        }
+    }
+
+    // The SDK writes the result pointer to the slot when the future resolves.
+    private static unsafe void RequestResult(ListenerHandle listener, FutureHandle future, IntPtr slot)
+    {
+        NativeMethods.nabto_client_listener_new_mdns_result(listener, future, (IntPtr*)slot);
+    }
+
+    // Copies the result out of the native result, which is freed right away.
+    private static MdnsResultImpl ReadResult(IntPtr slot)
+    {
+        IntPtr result = Marshal.ReadIntPtr(slot);
+        LiveNativeObjects.HandleCreated();
+        try
+        {
+            return MdnsResultImpl.Create(result);
+        }
+        finally
+        {
+            NativeMethods.nabto_client_mdns_result_free(result);
+            LiveNativeObjects.HandleFreed();
+        }
     }
 
     /// <inheritdoc/>
     public void Stop()
     {
-        if (_stopped)
-        {
-            return;
-        }
-        _stopped = true;
-        _listener.Stop();
-    }
-
-    // An async method can't use pointers, so the call with the pointer to the slot is made here.
-    private static unsafe void RequestResult(ListenerHandle listener, FutureHandle future, IntPtr resultSlot)
-    {
-        NativeMethods.nabto_client_listener_new_mdns_result(listener, future, (IntPtr*)resultSlot);
-    }
-
-    private async void StartListen()
-    {
-        // The SDK writes each result pointer here after the call which asked for it has returned,
-        // so it lives in native memory, which the garbage collector does not move.
-        IntPtr resultSlot = Marshal.AllocHGlobal(IntPtr.Size);
-        LiveNativeObjects.MemoryAllocated();
-
-        while (true)
-        {
-            RequestResult(_listener.Handle, _future.Handle, resultSlot);
-            var ec = await _future.WaitAsync();
-
-            if (ec == 0)
-            {
-                LiveNativeObjects.HandleCreated();
-                IntPtr mdnsResult = Marshal.ReadIntPtr(resultSlot);
-                MdnsResultImpl r = MdnsResultImpl.Create(mdnsResult);
-                Handlers?.Invoke(r);
-                NativeMethods.nabto_client_mdns_result_free(mdnsResult);
-                LiveNativeObjects.HandleFreed();
-            }
-            else if (ec == NabtoClientError.STOPPED)
-            {
-                _listener.Dispose();
-                _future.Dispose();
-                Marshal.FreeHGlobal(resultSlot);
-                LiveNativeObjects.MemoryFreed();
-                return;
-            }
-        }
+        _listener?.Stop();
     }
 
     /// <inheritdoc/>
     public void Dispose()
     {
-        Dispose(true);
-        GC.SuppressFinalize(this);
+        if (_disposed)
+        {
+            return;
+        }
+        _disposed = true;
+        Stop();
     }
 
     /// <inheritdoc/>
     public ValueTask DisposeAsync()
     {
-        Dispose(true);
-        GC.SuppressFinalize(this);
+        Dispose();
         return ValueTask.CompletedTask;
-    }
-
-    /// <inheritdoc/>
-    ~MdnsScannerImpl()
-    {
-        Dispose(false);
-    }
-
-    /// <summary>Do the actual resource disposal here</summary>
-    protected void Dispose(bool disposing)
-    {
-        if (!_disposed)
-        {
-            if (disposing)
-            {
-                Stop();
-            }
-            _disposed = true;
-        }
     }
 }

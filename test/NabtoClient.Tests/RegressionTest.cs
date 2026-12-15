@@ -70,7 +70,7 @@ public class RegressionTest
         await IsolatedScenario.RunAsync("free-order", Array.Empty<string>(), TestDevices.GetCoapDevice().GetConnectOptions());
     }
 
-    [KnownFailingFact("B5", "P1.6")]
+    [Fact]
     [Trait("Regression", "B5")]
     public async Task CoapRequestKeepsItsConnectionAlive()
     {
@@ -102,7 +102,7 @@ public class RegressionTest
         return connection.CreateCoapRequest("GET", "/hello-world");
     }
 
-    [KnownFailingFact("B6", "P1.6")]
+    [Fact]
     [Trait("Regression", "B6")]
     public async Task MdnsHandlerExceptionDoesNotEndTheProcess()
     {
@@ -117,7 +117,7 @@ public class RegressionTest
         await IsolatedScenario.RunAsync("logger-throws", Array.Empty<string>(), TestDevices.GetCoapDevice().GetConnectOptions());
     }
 
-    [KnownFailingFact("B8", "P1.6")]
+    [Fact]
     [Trait("Regression", "B8")]
     public async Task ConnectionEventsContinueAfterHandlerThrows()
     {

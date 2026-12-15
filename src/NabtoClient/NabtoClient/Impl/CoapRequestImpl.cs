@@ -7,6 +7,9 @@ public class CoapRequestImpl : Nabto.Edge.Client.ICoapRequest
 
     private readonly CoapHandle _handle;
     private NabtoClientImpl _client;
+    // Keeps the connection from being collected, and its finalizer stopping it, while the request
+    // is in use (B5).
+    private readonly ConnectionImpl _connection;
     internal bool _disposed;
 
     private void AssertClientIsAlive()
@@ -37,13 +40,14 @@ public class CoapRequestImpl : Nabto.Edge.Client.ICoapRequest
     {
         AssertConnectionIsAlive(connection);
         var handle = NabtoHandle.Wrap<CoapHandle>(NativeMethods.nabto_client_coap_new(connection.Handle, method, path), "CoapRequest");
-        return new CoapRequestImpl(client, handle);
+        return new CoapRequestImpl(client, connection, handle);
     }
 
-    private CoapRequestImpl(NabtoClientImpl client, CoapHandle handle)
+    private CoapRequestImpl(NabtoClientImpl client, ConnectionImpl connection, CoapHandle handle)
     {
         _handle = handle;
         _client = client;
+        _connection = connection;
     }
 
     internal CoapHandle Handle
