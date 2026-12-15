@@ -49,7 +49,7 @@ internal class ConnectionEventsListenerImpl : IDisposable, IAsyncDisposable
         AssertConnectionIsAlive(connection);
         AssertListenerIsAlive();
 
-        NativeMethods.nabto_client_connection_events_init_listener(connection.GetHandle(), _listener.GetHandle());
+        NativeMethods.nabto_client_connection_events_init_listener(connection.Handle, _listener.Handle);
         _eventsListenerTask = Task.Run(startListenEvents);
     }
 
@@ -65,7 +65,7 @@ internal class ConnectionEventsListenerImpl : IDisposable, IAsyncDisposable
     }
 
     // An async method can't use pointers, so the call with the pointer to the slot is made here.
-    private static unsafe void RequestEvent(IntPtr listener, IntPtr future, IntPtr eventSlot)
+    private static unsafe void RequestEvent(ListenerHandle listener, FutureHandle future, IntPtr eventSlot)
     {
         NativeMethods.nabto_client_listener_connection_event(listener, future, (int*)eventSlot);
     }
@@ -94,7 +94,7 @@ internal class ConnectionEventsListenerImpl : IDisposable, IAsyncDisposable
         while (true)
         {
             AssertListenerIsAlive();
-            RequestEvent(_listener.GetHandle(), _connectionEventsFuture.GetHandle(), eventSlot);
+            RequestEvent(_listener.Handle, _connectionEventsFuture.Handle, eventSlot);
             var ec = await _connectionEventsFuture.WaitAsync();
             if (ec == 0)
             {

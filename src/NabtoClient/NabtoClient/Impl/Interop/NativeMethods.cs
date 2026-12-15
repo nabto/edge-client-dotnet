@@ -38,10 +38,10 @@ internal static unsafe partial class NativeMethods
     internal static partial int nabto_client_free2(IntPtr client);
 
     [LibraryImport(Library)]
-    internal static partial int nabto_client_stop2(IntPtr client);
+    internal static partial int nabto_client_stop2(ClientHandle client);
 
     [LibraryImport(Library)]
-    internal static partial int nabto_client_create_private_key(IntPtr client, out byte* privateKey);
+    internal static partial int nabto_client_create_private_key(ClientHandle client, out byte* privateKey);
 
     [LibraryImport(Library)]
     internal static partial void nabto_client_string_free(byte* s);
@@ -50,10 +50,10 @@ internal static unsafe partial class NativeMethods
      * Logging *
      ***********/
     [LibraryImport(Library)]
-    internal static partial int nabto_client_set_log_callback(IntPtr client, delegate* unmanaged[Cdecl]<IntPtr, IntPtr, void> callback, IntPtr userData);
+    internal static partial int nabto_client_set_log_callback(ClientHandle client, delegate* unmanaged[Cdecl]<IntPtr, IntPtr, void> callback, IntPtr userData);
 
     [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
-    internal static partial int nabto_client_set_log_level(IntPtr client, string level);
+    internal static partial int nabto_client_set_log_level(ClientHandle client, string level);
 
     [LibraryImport(Library)]
     internal static partial int nabto_client_log_message_get_severity(IntPtr logMessage);
@@ -68,56 +68,56 @@ internal static unsafe partial class NativeMethods
      * Connections *
      ***************/
     [LibraryImport(Library)]
-    internal static partial IntPtr nabto_client_connection_new(IntPtr client);
+    internal static partial IntPtr nabto_client_connection_new(ClientHandle client);
 
     [LibraryImport(Library)]
     internal static partial void nabto_client_connection_free(IntPtr connection);
 
     [LibraryImport(Library)]
-    internal static partial void nabto_client_connection_stop(IntPtr connection);
+    internal static partial void nabto_client_connection_stop(ConnectionHandle connection);
 
     [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
-    internal static partial int nabto_client_connection_set_options(IntPtr connection, string options);
+    internal static partial int nabto_client_connection_set_options(ConnectionHandle connection, string options);
 
     [LibraryImport(Library)]
-    internal static partial int nabto_client_connection_get_options(IntPtr connection, out byte* options);
+    internal static partial int nabto_client_connection_get_options(ConnectionHandle connection, out byte* options);
 
     [LibraryImport(Library)]
-    internal static partial int nabto_client_connection_get_client_fingerprint(IntPtr connection, out byte* fingerprint);
+    internal static partial int nabto_client_connection_get_client_fingerprint(ConnectionHandle connection, out byte* fingerprint);
 
     [LibraryImport(Library)]
-    internal static partial int nabto_client_connection_get_device_fingerprint(IntPtr connection, out byte* fingerprint);
+    internal static partial int nabto_client_connection_get_device_fingerprint(ConnectionHandle connection, out byte* fingerprint);
 
     [LibraryImport(Library)]
-    internal static partial void nabto_client_connection_connect(IntPtr connection, IntPtr future);
+    internal static partial void nabto_client_connection_connect(ConnectionHandle connection, FutureHandle future);
 
     [LibraryImport(Library)]
-    internal static partial void nabto_client_connection_close(IntPtr connection, IntPtr future);
+    internal static partial void nabto_client_connection_close(ConnectionHandle connection, FutureHandle future);
 
     [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
-    internal static partial void nabto_client_connection_password_authenticate(IntPtr connection, string username, string password, IntPtr future);
+    internal static partial void nabto_client_connection_password_authenticate(ConnectionHandle connection, string username, string password, FutureHandle future);
 
     [LibraryImport(Library)]
-    internal static partial int nabto_client_connection_get_local_channel_error_code(IntPtr connection);
+    internal static partial int nabto_client_connection_get_local_channel_error_code(ConnectionHandle connection);
 
     [LibraryImport(Library)]
-    internal static partial int nabto_client_connection_get_remote_channel_error_code(IntPtr connection);
+    internal static partial int nabto_client_connection_get_remote_channel_error_code(ConnectionHandle connection);
 
     [LibraryImport(Library)]
-    internal static partial int nabto_client_connection_get_direct_candidates_channel_error_code(IntPtr connection);
+    internal static partial int nabto_client_connection_get_direct_candidates_channel_error_code(ConnectionHandle connection);
 
     [LibraryImport(Library)]
-    internal static partial int nabto_client_connection_get_type(IntPtr connection, out int type);
+    internal static partial int nabto_client_connection_get_type(ConnectionHandle connection, out int type);
 
     /*********************
      * Connection events *
      *********************/
     [LibraryImport(Library)]
-    internal static partial int nabto_client_connection_events_init_listener(IntPtr connection, IntPtr listener);
+    internal static partial int nabto_client_connection_events_init_listener(ConnectionHandle connection, ListenerHandle listener);
 
     // connectionEvent: Native memory; written when the future resolves.
     [LibraryImport(Library)]
-    internal static partial void nabto_client_listener_connection_event(IntPtr listener, IntPtr future, int* connectionEvent);
+    internal static partial void nabto_client_listener_connection_event(ListenerHandle listener, FutureHandle future, int* connectionEvent);
 
     [LibraryImport(Library)]
     internal static partial int NABTO_CLIENT_CONNECTION_EVENT_CONNECTED_value();
@@ -135,116 +135,116 @@ internal static unsafe partial class NativeMethods
      * Futures *
      ***********/
     [LibraryImport(Library)]
-    internal static partial IntPtr nabto_client_future_new(IntPtr client);
+    internal static partial IntPtr nabto_client_future_new(ClientHandle client);
 
     [LibraryImport(Library)]
     internal static partial void nabto_client_future_free(IntPtr future);
 
     [LibraryImport(Library)]
-    internal static partial int nabto_client_future_set_callback2(IntPtr future, delegate* unmanaged[Cdecl]<IntPtr, int, IntPtr, void> callback, IntPtr userData);
+    internal static partial int nabto_client_future_set_callback2(FutureHandle future, delegate* unmanaged[Cdecl]<IntPtr, int, IntPtr, void> callback, IntPtr userData);
 
     /*************
      * Listeners *
      *************/
     [LibraryImport(Library)]
-    internal static partial IntPtr nabto_client_listener_new(IntPtr client);
+    internal static partial IntPtr nabto_client_listener_new(ClientHandle client);
 
     [LibraryImport(Library)]
     internal static partial void nabto_client_listener_free(IntPtr listener);
 
     [LibraryImport(Library)]
-    internal static partial void nabto_client_listener_stop(IntPtr listener);
+    internal static partial void nabto_client_listener_stop(ListenerHandle listener);
 
     /*****************
      * CoAP requests *
      *****************/
     [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
-    internal static partial IntPtr nabto_client_coap_new(IntPtr connection, string method, string path);
+    internal static partial IntPtr nabto_client_coap_new(ConnectionHandle connection, string method, string path);
 
     [LibraryImport(Library)]
     internal static partial void nabto_client_coap_free(IntPtr coap);
 
     [LibraryImport(Library)]
-    internal static partial void nabto_client_coap_stop(IntPtr coap);
+    internal static partial void nabto_client_coap_stop(CoapHandle coap);
 
     [LibraryImport(Library)]
-    internal static partial int nabto_client_coap_set_request_payload(IntPtr coap, ushort contentFormat, byte* payload, nuint payloadLength);
+    internal static partial int nabto_client_coap_set_request_payload(CoapHandle coap, ushort contentFormat, byte* payload, nuint payloadLength);
 
     [LibraryImport(Library)]
-    internal static partial void nabto_client_coap_execute(IntPtr coap, IntPtr future);
+    internal static partial void nabto_client_coap_execute(CoapHandle coap, FutureHandle future);
 
     [LibraryImport(Library)]
-    internal static partial int nabto_client_coap_get_response_status_code(IntPtr coap, out ushort statusCode);
+    internal static partial int nabto_client_coap_get_response_status_code(CoapHandle coap, out ushort statusCode);
 
     [LibraryImport(Library)]
-    internal static partial int nabto_client_coap_get_response_content_format(IntPtr coap, out ushort contentFormat);
+    internal static partial int nabto_client_coap_get_response_content_format(CoapHandle coap, out ushort contentFormat);
 
     // payload: Owned by the request; valid until it is freed.
     [LibraryImport(Library)]
-    internal static partial int nabto_client_coap_get_response_payload(IntPtr coap, out byte* payload, out nuint payloadLength);
+    internal static partial int nabto_client_coap_get_response_payload(CoapHandle coap, out byte* payload, out nuint payloadLength);
 
     /***********
      * Streams *
      ***********/
     [LibraryImport(Library)]
-    internal static partial IntPtr nabto_client_stream_new(IntPtr connection);
+    internal static partial IntPtr nabto_client_stream_new(ConnectionHandle connection);
 
     [LibraryImport(Library)]
     internal static partial void nabto_client_stream_free(IntPtr stream);
 
     [LibraryImport(Library)]
-    internal static partial void nabto_client_stream_stop(IntPtr stream);
+    internal static partial void nabto_client_stream_stop(StreamHandle stream);
 
     [LibraryImport(Library)]
-    internal static partial void nabto_client_stream_open(IntPtr stream, IntPtr future, uint port);
-
-    // buffer: Native memory; written until the future resolves.
-    // readLength: Native memory; written when the future resolves.
-    [LibraryImport(Library)]
-    internal static partial void nabto_client_stream_read_all(IntPtr stream, IntPtr future, byte* buffer, nuint bufferLength, nuint* readLength);
+    internal static partial void nabto_client_stream_open(StreamHandle stream, FutureHandle future, uint port);
 
     // buffer: Native memory; written until the future resolves.
     // readLength: Native memory; written when the future resolves.
     [LibraryImport(Library)]
-    internal static partial void nabto_client_stream_read_some(IntPtr stream, IntPtr future, byte* buffer, nuint bufferLength, nuint* readLength);
+    internal static partial void nabto_client_stream_read_all(StreamHandle stream, FutureHandle future, byte* buffer, nuint bufferLength, nuint* readLength);
+
+    // buffer: Native memory; written until the future resolves.
+    // readLength: Native memory; written when the future resolves.
+    [LibraryImport(Library)]
+    internal static partial void nabto_client_stream_read_some(StreamHandle stream, FutureHandle future, byte* buffer, nuint bufferLength, nuint* readLength);
 
     // buffer: Must stay valid until the future resolves.
     [LibraryImport(Library)]
-    internal static partial void nabto_client_stream_write(IntPtr stream, IntPtr future, byte* buffer, nuint bufferLength);
+    internal static partial void nabto_client_stream_write(StreamHandle stream, FutureHandle future, byte* buffer, nuint bufferLength);
 
     [LibraryImport(Library)]
-    internal static partial void nabto_client_stream_close(IntPtr stream, IntPtr future);
+    internal static partial void nabto_client_stream_close(StreamHandle stream, FutureHandle future);
 
     /***************
      * TCP tunnels *
      ***************/
     [LibraryImport(Library)]
-    internal static partial IntPtr nabto_client_tcp_tunnel_new(IntPtr connection);
+    internal static partial IntPtr nabto_client_tcp_tunnel_new(ConnectionHandle connection);
 
     [LibraryImport(Library)]
     internal static partial void nabto_client_tcp_tunnel_free(IntPtr tunnel);
 
     [LibraryImport(Library)]
-    internal static partial void nabto_client_tcp_tunnel_stop(IntPtr tunnel);
+    internal static partial void nabto_client_tcp_tunnel_stop(TcpTunnelHandle tunnel);
 
     [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
-    internal static partial void nabto_client_tcp_tunnel_open(IntPtr tunnel, IntPtr future, string service, ushort localPort);
+    internal static partial void nabto_client_tcp_tunnel_open(TcpTunnelHandle tunnel, FutureHandle future, string service, ushort localPort);
 
     [LibraryImport(Library)]
-    internal static partial void nabto_client_tcp_tunnel_close(IntPtr tunnel, IntPtr future);
+    internal static partial void nabto_client_tcp_tunnel_close(TcpTunnelHandle tunnel, FutureHandle future);
 
     [LibraryImport(Library)]
-    internal static partial int nabto_client_tcp_tunnel_get_local_port(IntPtr tunnel, out ushort localPort);
+    internal static partial int nabto_client_tcp_tunnel_get_local_port(TcpTunnelHandle tunnel, out ushort localPort);
 
     /********
      * mDNS *
      ********/
     [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
-    internal static partial int nabto_client_mdns_resolver_init_listener(IntPtr client, IntPtr listener, string subType);
+    internal static partial int nabto_client_mdns_resolver_init_listener(ClientHandle client, ListenerHandle listener, string subType);
 
     // mdnsResult: Native memory; the result pointer is written when the future resolves.
     [LibraryImport(Library)]
-    internal static partial void nabto_client_listener_new_mdns_result(IntPtr listener, IntPtr future, IntPtr* mdnsResult);
+    internal static partial void nabto_client_listener_new_mdns_result(ListenerHandle listener, FutureHandle future, IntPtr* mdnsResult);
 
     [LibraryImport(Library)]
     internal static partial void nabto_client_mdns_result_free(IntPtr result);

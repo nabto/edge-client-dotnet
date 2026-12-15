@@ -4,15 +4,10 @@ using Nabto.Edge.Client.Impl.Interop;
 internal class ListenerImpl
 {
 
-    private IntPtr _handle;
+    private readonly ListenerHandle _handle;
     private Nabto.Edge.Client.Impl.NabtoClientImpl _client;
 
     internal bool _disposed;
-
-    // Stop() and Dispose() are called from different threads: the owner stops the listener while
-    // its event loop frees it after STOPPED. The lock keeps a stop from using a listener which is
-    // being freed.
-    private readonly object _lock = new object();
 
     private static void AssertClientIsAlive(NabtoClientImpl client)
     {
@@ -34,76 +29,50 @@ internal class ListenerImpl
     internal static ListenerImpl Create(Nabto.Edge.Client.Impl.NabtoClientImpl client)
     {
         AssertClientIsAlive(client);
-        IntPtr ptr = NativeMethods.nabto_client_listener_new(client.GetHandle());
-        if (ptr == IntPtr.Zero)
-        {
-            throw new AllocationException("Could not allocate Listener");
-        }
-        LiveNativeObjects.HandleCreated();
-        return new ListenerImpl(client, ptr);
+        var handle = NabtoHandle.Wrap<ListenerHandle>(NativeMethods.nabto_client_listener_new(client.Handle), "Listener");
+        return new ListenerImpl(client, handle);
     }
 
-
-
-    internal ListenerImpl(Nabto.Edge.Client.Impl.NabtoClientImpl client, IntPtr handle)
+    private ListenerImpl(Nabto.Edge.Client.Impl.NabtoClientImpl client, ListenerHandle handle)
     {
         _client = client;
         _handle = handle;
     }
 
+    // Called by the owner while the event loop may be freeing the listener after STOPPED (B24). The
+    // handle keeps the listener alive during the stop call, and a stop of a disposed listener is a
+    // no-op, as the owner may stop it from its own Dispose().
     internal void Stop()
     {
-        lock (_lock)
+        try
         {
-            if (!_disposed)
-            {
-                NativeMethods.nabto_client_listener_stop(_handle);
-            }
-            else
-            {
-                // just nop, don't throw ObjectDisposedException (this only happens when invoked internally); Stop() may be invoked from owner's Dispose()
-            }
+            NativeMethods.nabto_client_listener_stop(_handle);
+        }
+        catch (ObjectDisposedException)
+        {
         }
     }
 
-    public IntPtr GetHandle()
+    internal ListenerHandle Handle
     {
-        AssertSelfIsAlive();
-        return _handle;
+        get
+        {
+            AssertSelfIsAlive();
+            return _handle;
+        }
     }
 
     /// <inheritdoc/>
     public void Dispose()
     {
-        Dispose(true);
-        GC.SuppressFinalize(this);
+        _disposed = true;
+        _handle.Dispose();
     }
 
     /// <inheritdoc/>
     public ValueTask DisposeAsync()
     {
-        Dispose(true);
-        GC.SuppressFinalize(this);
+        Dispose();
         return ValueTask.CompletedTask;
-    }
-
-    /// <inheritdoc/>
-    ~ListenerImpl()
-    {
-        Dispose(false);
-    }
-
-    /// <summary>Do the actual resource disposal here</summary>
-    protected void Dispose(bool disposing)
-    {
-        lock (_lock)
-        {
-            if (!_disposed)
-            {
-                _disposed = true;
-                NativeMethods.nabto_client_listener_free(_handle);
-                LiveNativeObjects.HandleFreed();
-            }
-        }
     }
 }

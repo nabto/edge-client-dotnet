@@ -8,10 +8,7 @@ using Nabto.Edge.Client.Impl.Interop;
 /// <inheritdoc/>
 public class NabtoClientImpl : Nabto.Edge.Client.INabtoClient
 {
-    private IntPtr _handle;
-    // Weak, so the log callback does not keep the client alive. Freed when the client is freed,
-    // after which the SDK makes no more callbacks.
-    private GCHandle? _logHandle;
+    private readonly ClientHandle _handle;
 
     internal ILogger? Logger { get; private set; }
 
@@ -19,82 +16,56 @@ public class NabtoClientImpl : Nabto.Edge.Client.INabtoClient
 
     internal static NabtoClientImpl Create()
     {
-        IntPtr ptr = NativeMethods.nabto_client_new();
-        if (ptr == IntPtr.Zero)
-        {
-            throw new AllocationException("Could not allocate NabtoClient");
-        }
-        LiveNativeObjects.HandleCreated();
-        return new NabtoClientImpl(ptr);
+        return new NabtoClientImpl(NabtoHandle.Wrap<ClientHandle>(NativeMethods.nabto_client_new(), "NabtoClient"));
     }
 
-    internal NabtoClientImpl(IntPtr h)
+    private NabtoClientImpl(ClientHandle handle)
     {
-        _handle = h;
+        _handle = handle;
     }
 
     /// <inheritdoc/>
     public void Dispose()
     {
-        Dispose(true);
-        GC.SuppressFinalize(this);
+        _disposed = true;
+        // Frees the native client (which stops it) once no call uses it. Never throws: on an SDK
+        // callback thread the free is moved to the thread pool.
+        _handle.Dispose();
     }
 
     /// <inheritdoc/>
     public ValueTask DisposeAsync()
     {
-        Dispose(true);
-        GC.SuppressFinalize(this);
+        Dispose();
         return ValueTask.CompletedTask;
-    }
-
-    /// <inheritdoc/>
-    ~NabtoClientImpl()
-    {
-        Dispose(false);
-    }
-
-    /// <summary>Do the actual resource disposal here</summary>
-    protected void Dispose(bool disposing)
-    {
-        if (!_disposed)
-        {
-            int ec = NativeMethods.nabto_client_free2(_handle);
-            if (ec != NabtoClientError.OK)
-            {
-                // COULD_BLOCK: called from an SDK callback thread, nothing is freed.
-                if (disposing)
-                {
-                    throw NabtoExceptionFactory.Create(ec);
-                }
-                return;
-            }
-            LiveNativeObjects.HandleFreed();
-            _logHandle?.Free();
-            _logHandle = null;
-            _disposed = true;
-        }
     }
 
     /// <inheritdoc/>
     public void Stop()
     {
-        int ec = NativeMethods.nabto_client_stop2(GetHandle());
+        int ec = NativeMethods.nabto_client_stop2(Handle);
         if (ec != NabtoClientError.OK)
         {
             throw NabtoExceptionFactory.Create(ec);
         }
     }
 
+    internal ClientHandle Handle
+    {
+        get
+        {
+            if (_disposed)
+            {
+                throw new ObjectDisposedException("NabtoClient", "The NabtoClient instance has been disposed.");
+            }
+            return _handle;
+        }
+    }
 
     /// <inheritdoc/>
     public IntPtr GetHandle()
     {
-        if (_disposed)
-        {
-            throw new ObjectDisposedException("NabtoClient", "The NabtoClient instance has been disposed.");
-        }
-        return _handle;
+        return Handle.DangerousGetHandle();
     }
 
     /// <inheritdoc/>
@@ -106,7 +77,7 @@ public class NabtoClientImpl : Nabto.Edge.Client.INabtoClient
     /// <inheritdoc/>
     public unsafe string CreatePrivateKey()
     {
-        int ec = NativeMethods.nabto_client_create_private_key(GetHandle(), out byte* privateKey);
+        int ec = NativeMethods.nabto_client_create_private_key(Handle, out byte* privateKey);
         if (ec != 0)
         {
             throw NabtoExceptionFactory.Create(ec);
@@ -189,22 +160,23 @@ public class NabtoClientImpl : Nabto.Edge.Client.INabtoClient
     /// <inheritdoc/>
     public unsafe void SetLogger(ILogger logger)
     {
-        int ec = NativeMethods.nabto_client_set_log_level(GetHandle(), SdkLogLevel(logger));
+        int ec = NativeMethods.nabto_client_set_log_level(Handle, SdkLogLevel(logger));
         if (ec != NabtoClientError.OK)
         {
             throw NabtoExceptionFactory.Create(ec);
         }
         Logger = logger;
-        if (_logHandle == null)
+        if (_handle.LogCallbackData == null)
         {
-            var handle = GCHandle.Alloc(this, GCHandleType.Weak);
-            ec = NativeMethods.nabto_client_set_log_callback(GetHandle(), &LogCallback, GCHandle.ToIntPtr(handle));
+            // Weak, so the log callback does not keep the client alive.
+            var data = GCHandle.Alloc(this, GCHandleType.Weak);
+            ec = NativeMethods.nabto_client_set_log_callback(Handle, &LogCallback, GCHandle.ToIntPtr(data));
             if (ec != NabtoClientError.OK)
             {
-                handle.Free();
+                data.Free();
                 throw NabtoExceptionFactory.Create(ec);
             }
-            _logHandle = handle;
+            _handle.LogCallbackData = data;
         }
     }
 }

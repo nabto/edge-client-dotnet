@@ -155,7 +155,7 @@ public class RegressionTest
         Assert.Equal(205, response.GetResponseStatusCode());
     }
 
-    [KnownFailingFact("B14", "P1.3")]
+    [Fact]
     [Trait("Regression", "B14")]
     public async Task ConcurrentDisposeOfAConnectionInUse()
     {
