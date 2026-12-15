@@ -5,7 +5,7 @@ using Nabto.Edge.Client.Impl.Interop;
 public class CoapRequestImpl : Nabto.Edge.Client.ICoapRequest
 {
 
-    private IntPtr _handle;
+    private readonly CoapHandle _handle;
     private NabtoClientImpl _client;
     internal bool _disposed;
 
@@ -36,24 +36,23 @@ public class CoapRequestImpl : Nabto.Edge.Client.ICoapRequest
     internal static CoapRequestImpl Create(Nabto.Edge.Client.Impl.NabtoClientImpl client, Nabto.Edge.Client.Impl.ConnectionImpl connection, string method, string path)
     {
         AssertConnectionIsAlive(connection);
-        IntPtr handle = NativeMethods.nabto_client_coap_new(connection.GetHandle(), method, path);
-        if (handle == IntPtr.Zero)
-        {
-            throw new AllocationException("Could not allocate CoapRequest");
-        }
-        LiveNativeObjects.HandleCreated();
+        var handle = NabtoHandle.Wrap<CoapHandle>(NativeMethods.nabto_client_coap_new(connection.Handle, method, path), "CoapRequest");
         return new CoapRequestImpl(client, handle);
     }
 
-    internal CoapRequestImpl(NabtoClientImpl client, IntPtr handle)
+    private CoapRequestImpl(NabtoClientImpl client, CoapHandle handle)
     {
         _handle = handle;
         _client = client;
     }
 
-    internal IntPtr GetHandle()
+    internal CoapHandle Handle
     {
-        return _handle;
+        get
+        {
+            AssertSelfIsAlive();
+            return _handle;
+        }
     }
 
     /// <inheritdoc />
@@ -83,7 +82,7 @@ public class CoapRequestImpl : Nabto.Edge.Client.ICoapRequest
         await using (FutureImpl future = FutureImpl.Create(_client))
         {
 
-            NativeMethods.nabto_client_coap_execute(_handle, future.GetHandle());
+            NativeMethods.nabto_client_coap_execute(_handle, future.Handle);
 
             var ec = await future.WaitAsync();
 
@@ -102,14 +101,12 @@ public class CoapRequestImpl : Nabto.Edge.Client.ICoapRequest
     public void Dispose()
     {
         Dispose(true);
-        GC.SuppressFinalize(this);
     }
 
     /// <inheritdoc/>
     public ValueTask DisposeAsync()
     {
         Dispose(true);
-        GC.SuppressFinalize(this);
         return ValueTask.CompletedTask;
     }
 
@@ -120,22 +117,11 @@ public class CoapRequestImpl : Nabto.Edge.Client.ICoapRequest
         NativeMethods.nabto_client_coap_stop(_handle);
     }
 
-    /// <inheritdoc/>
-    ~CoapRequestImpl()
-    {
-        Dispose(false);
-    }
-
-    /// <summary>Do the actual resource disposal here</summary>
+    /// <summary>Frees the request; freeing stops it. Calls on other threads keep it alive until they return.</summary>
     protected virtual void Dispose(bool disposing)
     {
-        if (!_disposed)
-        {
-            Stop();
-            NativeMethods.nabto_client_coap_free(_handle);
-            LiveNativeObjects.HandleFreed();
-            _disposed = true;
-        }
+        _disposed = true;
+        _handle.Dispose();
     }
 
 }

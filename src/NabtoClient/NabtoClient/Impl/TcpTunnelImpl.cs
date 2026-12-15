@@ -7,32 +7,30 @@ using Nabto.Edge.Client.Impl.Interop;
 public class TcpTunnelImpl : Nabto.Edge.Client.ITcpTunnel
 {
 
-    private IntPtr _handle;
+    private readonly TcpTunnelHandle _handle;
     private Nabto.Edge.Client.Impl.NabtoClientImpl _client;
     private Nabto.Edge.Client.Impl.ConnectionImpl _connection;
     private bool _disposed;
 
     internal static Nabto.Edge.Client.ITcpTunnel Create(Nabto.Edge.Client.Impl.NabtoClientImpl client, Nabto.Edge.Client.Impl.ConnectionImpl connection)
     {
-        IntPtr ptr = NativeMethods.nabto_client_tcp_tunnel_new(connection.GetHandle());
-        if (ptr == IntPtr.Zero)
-        {
-            throw new AllocationException("Could not allocate TcpTunnel");
-        }
-        LiveNativeObjects.HandleCreated();
-        return new TcpTunnelImpl(client, connection, ptr);
+        var handle = NabtoHandle.Wrap<TcpTunnelHandle>(NativeMethods.nabto_client_tcp_tunnel_new(connection.Handle), "TcpTunnel");
+        return new TcpTunnelImpl(client, connection, handle);
     }
 
-    private IntPtr GetHandle()
+    private TcpTunnelHandle Handle
     {
-        if (_disposed)
+        get
         {
-            throw new ObjectDisposedException("Stream", "The Stream instance has been disposed.");
+            if (_disposed)
+            {
+                throw new ObjectDisposedException("TcpTunnel", "The TcpTunnel instance has been disposed.");
+            }
+            return _handle;
         }
-        return _handle;
     }
 
-    internal TcpTunnelImpl(Nabto.Edge.Client.Impl.NabtoClientImpl client, Nabto.Edge.Client.Impl.ConnectionImpl connection, IntPtr handle)
+    private TcpTunnelImpl(Nabto.Edge.Client.Impl.NabtoClientImpl client, Nabto.Edge.Client.Impl.ConnectionImpl connection, TcpTunnelHandle handle)
     {
         _client = client;
         _connection = connection;
@@ -47,7 +45,7 @@ public class TcpTunnelImpl : Nabto.Edge.Client.ITcpTunnel
 
         var future = FutureImpl.Create(_client);
 
-        NativeMethods.nabto_client_tcp_tunnel_open(GetHandle(), future.GetHandle(), service, localPort);
+        NativeMethods.nabto_client_tcp_tunnel_open(Handle, future.Handle, service, localPort);
 
         var ec = await future.WaitAsync();
 
@@ -69,7 +67,7 @@ public class TcpTunnelImpl : Nabto.Edge.Client.ITcpTunnel
 
         var future = FutureImpl.Create(_client);
 
-        NativeMethods.nabto_client_tcp_tunnel_close(GetHandle(), future.GetHandle());
+        NativeMethods.nabto_client_tcp_tunnel_close(Handle, future.Handle);
 
         var ec = await future.WaitAsync();
 
@@ -87,7 +85,7 @@ public class TcpTunnelImpl : Nabto.Edge.Client.ITcpTunnel
     public ushort GetLocalPort()
     {
         ushort localPort = 0;
-        int ec = NativeMethods.nabto_client_tcp_tunnel_get_local_port(GetHandle(), out localPort);
+        int ec = NativeMethods.nabto_client_tcp_tunnel_get_local_port(Handle, out localPort);
         if (ec != NabtoClientError.OK)
         {
             throw NabtoExceptionFactory.Create(ec);
@@ -98,39 +96,41 @@ public class TcpTunnelImpl : Nabto.Edge.Client.ITcpTunnel
     /// <inheritdoc/>
     public void Stop()
     {
-        NativeMethods.nabto_client_tcp_tunnel_stop(GetHandle());
+        NativeMethods.nabto_client_tcp_tunnel_stop(Handle);
     }
 
     /// <inheritdoc/>
     public void Dispose()
     {
         Dispose(true);
-        GC.SuppressFinalize(this);
     }
 
     /// <inheritdoc/>
     public ValueTask DisposeAsync()
     {
         Dispose(true);
-        GC.SuppressFinalize(this);
         return ValueTask.CompletedTask;
     }
 
-    /// <inheritdoc/>
-    ~TcpTunnelImpl()
-    {
-        Dispose(false);
-    }
-
+    /// <summary>
+    /// Stops and frees the tunnel. Safe to call more than once and from several threads at once:
+    /// calls running on other threads keep the native object alive until they return.
+    /// </summary>
     private void Dispose(bool disposing)
     {
-        if (!_disposed)
+        if (_disposed)
         {
-            Stop();
-            NativeMethods.nabto_client_tcp_tunnel_free(_handle);
-            LiveNativeObjects.HandleFreed();
-            _disposed = true;
+            return;
         }
+        _disposed = true;
+        try
+        {
+            NativeMethods.nabto_client_tcp_tunnel_stop(_handle);
+        }
+        catch (ObjectDisposedException)
+        {
+            // Disposed on another thread at the same time.
+        }
+        _handle.Dispose();
     }
-
 }

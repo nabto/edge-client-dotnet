@@ -25,7 +25,7 @@ public class CoapResponseImpl : Nabto.Edge.Client.ICoapResponse
         AssertRequestIsAlive();
         ushort statusCode = 0;
         int ec;
-        ec = NativeMethods.nabto_client_coap_get_response_status_code(_request.GetHandle(), out statusCode);
+        ec = NativeMethods.nabto_client_coap_get_response_status_code(_request.Handle, out statusCode);
         if (ec != 0)
         {
             throw NabtoExceptionFactory.Create(ec);
@@ -38,7 +38,7 @@ public class CoapResponseImpl : Nabto.Edge.Client.ICoapResponse
     {
         AssertRequestIsAlive();
         ushort contentFormat = 0;
-        int ec = NativeMethods.nabto_client_coap_get_response_content_format(_request.GetHandle(), out contentFormat);
+        int ec = NativeMethods.nabto_client_coap_get_response_content_format(_request.Handle, out contentFormat);
         if (ec != 0)
         {
             throw NabtoExceptionFactory.Create(ec);
@@ -50,7 +50,7 @@ public class CoapResponseImpl : Nabto.Edge.Client.ICoapResponse
     public unsafe byte[] GetResponsePayload()
     {
         AssertRequestIsAlive();
-        int ec = NativeMethods.nabto_client_coap_get_response_payload(_request.GetHandle(), out byte* payload, out nuint length);
+        int ec = NativeMethods.nabto_client_coap_get_response_payload(_request.Handle, out byte* payload, out nuint length);
         if (ec != 0)
         {
             throw NabtoExceptionFactory.Create(ec);

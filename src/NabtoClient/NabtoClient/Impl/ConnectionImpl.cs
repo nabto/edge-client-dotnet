@@ -9,7 +9,7 @@ using Nabto.Edge.Client.Impl.Interop;
 public class ConnectionImpl : Nabto.Edge.Client.IConnection
 {
 
-    private IntPtr _handle;
+    private readonly ConnectionHandle _handle;
     private Nabto.Edge.Client.Impl.NabtoClientImpl _client;
     private ConnectionEventsListenerImpl _connectionEventsListener;
     internal bool _disposed;
@@ -41,17 +41,17 @@ public class ConnectionImpl : Nabto.Edge.Client.IConnection
     internal static ConnectionImpl Create(Nabto.Edge.Client.Impl.NabtoClientImpl client)
     {
         AssertClientIsAlive(client);
-        IntPtr ptr = NativeMethods.nabto_client_connection_new(client.GetHandle());
-        if (ptr == IntPtr.Zero)
-        {
-            throw new AllocationException("Could not allocate Connection");
-        }
-        LiveNativeObjects.HandleCreated();
-        return new ConnectionImpl(client, ptr);
+        var handle = NabtoHandle.Wrap<ConnectionHandle>(NativeMethods.nabto_client_connection_new(client.Handle), "Connection");
+        return new ConnectionImpl(client, handle);
     }
 
-    /// <inheritdoc />
+    /// <summary>Takes ownership of a native connection. Kept for compatibility; use <see cref="INabtoClient.CreateConnection"/>.</summary>
     public ConnectionImpl(Nabto.Edge.Client.Impl.NabtoClientImpl client, IntPtr handle)
+        : this(client, NabtoHandle.Wrap<ConnectionHandle>(handle, "Connection"))
+    {
+    }
+
+    private ConnectionImpl(Nabto.Edge.Client.Impl.NabtoClientImpl client, ConnectionHandle handle)
     {
         _client = client;
         _handle = handle;
@@ -153,7 +153,7 @@ public class ConnectionImpl : Nabto.Edge.Client.IConnection
 
         var future = FutureImpl.Create(_client);
 
-        NativeMethods.nabto_client_connection_connect(_handle, future.GetHandle());
+        NativeMethods.nabto_client_connection_connect(_handle, future.Handle);
 
         var ec = await future.WaitAsync();
         if (ec == NabtoClientError.OK)
@@ -177,7 +177,7 @@ public class ConnectionImpl : Nabto.Edge.Client.IConnection
 
         var future = FutureImpl.Create(_client);
 
-        NativeMethods.nabto_client_connection_close(_handle, future.GetHandle());
+        NativeMethods.nabto_client_connection_close(_handle, future.Handle);
 
         var ec = await future.WaitAsync();
         if (ec == NabtoClientError.OK)
@@ -194,7 +194,7 @@ public class ConnectionImpl : Nabto.Edge.Client.IConnection
     /// <inheritdoc/>
     public void Stop()
     {
-        NativeMethods.nabto_client_connection_stop(GetHandle());
+        NativeMethods.nabto_client_connection_stop(Handle);
     }
 
     /// <inheritdoc />
@@ -207,7 +207,7 @@ public class ConnectionImpl : Nabto.Edge.Client.IConnection
 
         var future = FutureImpl.Create(_client);
 
-        NativeMethods.nabto_client_connection_password_authenticate(_handle, username, password, future.GetHandle());
+        NativeMethods.nabto_client_connection_password_authenticate(_handle, username, password, future.Handle);
 
         var ec = await future.WaitAsync();
         if (ec == NabtoClientError.OK)
@@ -223,19 +223,19 @@ public class ConnectionImpl : Nabto.Edge.Client.IConnection
     /// <inheritdoc />
     public int GetLocalChannelErrorCode()
     {
-        return NativeMethods.nabto_client_connection_get_local_channel_error_code(GetHandle());
+        return NativeMethods.nabto_client_connection_get_local_channel_error_code(Handle);
     }
 
     /// <inheritdoc />
     public int GetRemoteChannelErrorCode()
     {
-        return NativeMethods.nabto_client_connection_get_remote_channel_error_code(GetHandle());
+        return NativeMethods.nabto_client_connection_get_remote_channel_error_code(Handle);
     }
 
     /// <inheritdoc />
     public int GetDirectCandidatesChannelErrorCode()
     {
-        return NativeMethods.nabto_client_connection_get_direct_candidates_channel_error_code(GetHandle());
+        return NativeMethods.nabto_client_connection_get_direct_candidates_channel_error_code(Handle);
     }
 
     /// <inheritdoc />
@@ -260,7 +260,7 @@ public class ConnectionImpl : Nabto.Edge.Client.IConnection
     public IConnection.ConnectionType GetConnectionType()
     {
         int connectionType;
-        int ec = NativeMethods.nabto_client_connection_get_type(GetHandle(), out connectionType);
+        int ec = NativeMethods.nabto_client_connection_get_type(Handle, out connectionType);
         if (ec != NabtoClientError.OK)
         {
             throw NabtoExceptionFactory.Create(ec);
@@ -273,49 +273,50 @@ public class ConnectionImpl : Nabto.Edge.Client.IConnection
         }
     }
 
+    internal ConnectionHandle Handle
+    {
+        get
+        {
+            AssertSelfIsAlive();
+            return _handle;
+        }
+    }
+
     /// <inheritdoc />
     public IntPtr GetHandle()
     {
-        AssertSelfIsAlive();
-        return _handle;
+        return Handle.DangerousGetHandle();
     }
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// Stops and frees the connection. Safe to call more than once and from several threads at once:
+    /// calls running on other threads keep the native connection alive until they return.
+    /// </summary>
     public void Dispose()
     {
-        Dispose(true);
-        GC.SuppressFinalize(this);
+        if (_disposed)
+        {
+            return;
+        }
+        _disposed = true;
+        _connectionEventsListener.Stop();
+        _connectionEventsListener.Dispose();
+        try
+        {
+            NativeMethods.nabto_client_connection_stop(_handle);
+        }
+        catch (ObjectDisposedException)
+        {
+            // Disposed on another thread at the same time.
+        }
+        _handle.Dispose();
     }
 
     /// <inheritdoc/>
     public ValueTask DisposeAsync()
     {
-        Dispose(true);
-        GC.SuppressFinalize(this);
+        Dispose();
         return ValueTask.CompletedTask;
-    }
-
-    /// <inheritdoc/>
-    ~ConnectionImpl()
-    {
-        Dispose(false);
-    }
-
-    /// <summary>Do the actual resource disposal here</summary>
-    protected void Dispose(bool disposing)
-    {
-        if (!_disposed)
-        {
-            if (disposing)
-            {
-                _connectionEventsListener.Stop();
-                _connectionEventsListener.Dispose();
-            }
-            Stop();
-            NativeMethods.nabto_client_connection_free(_handle);
-            LiveNativeObjects.HandleFreed();
-            _disposed = true;
-        }
     }
 
 }

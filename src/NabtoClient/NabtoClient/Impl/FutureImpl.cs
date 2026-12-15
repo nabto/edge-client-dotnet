@@ -6,10 +6,9 @@ using Nabto.Edge.Client.Impl.Interop;
 class FutureImpl : IDisposable, IAsyncDisposable
 {
 
-    private IntPtr _handle;
+    private readonly FutureHandle _handle;
     private Nabto.Edge.Client.Impl.NabtoClientImpl _client;
     private GCHandle? _gcHandle;
-    private bool _disposed;
 
     TaskCompletionSource<int>? _waitTask;
 
@@ -29,25 +28,23 @@ class FutureImpl : IDisposable, IAsyncDisposable
     public static FutureImpl Create(Nabto.Edge.Client.Impl.NabtoClientImpl client)
     {
         AssertClientIsAlive(client);
-        IntPtr ptr = NativeMethods.nabto_client_future_new(client.GetHandle());
-        if (ptr == IntPtr.Zero)
-        {
-            throw new AllocationException("Could not allocate Future");
-        }
-        LiveNativeObjects.HandleCreated();
-        return new FutureImpl(client, ptr);
+        var handle = NabtoHandle.Wrap<FutureHandle>(NativeMethods.nabto_client_future_new(client.Handle), "Future");
+        return new FutureImpl(client, handle);
     }
 
-    public FutureImpl(Nabto.Edge.Client.Impl.NabtoClientImpl client, IntPtr handle)
+    private FutureImpl(Nabto.Edge.Client.Impl.NabtoClientImpl client, FutureHandle handle)
     {
         _client = client;
         _handle = handle;
     }
 
-    public IntPtr GetHandle()
+    internal FutureHandle Handle
     {
-        AssertClientIsAlive();
-        return _handle;
+        get
+        {
+            AssertClientIsAlive();
+            return _handle;
+        }
     }
 
     // Called by the SDK on its callback thread. An exception must not escape into native code.
@@ -97,37 +94,16 @@ class FutureImpl : IDisposable, IAsyncDisposable
         return task;
     }
 
-
     /// <inheritdoc/>
     public void Dispose()
     {
-        Dispose(true);
-        GC.SuppressFinalize(this);
+        _handle.Dispose();
     }
 
     /// <inheritdoc/>
     public ValueTask DisposeAsync()
     {
-        Dispose(true);
-        GC.SuppressFinalize(this);
+        _handle.Dispose();
         return ValueTask.CompletedTask;
     }
-
-    /// <inheritdoc/>
-    ~FutureImpl()
-    {
-        Dispose(false);
-    }
-
-    /// <summary>Do the actual resource disposal here</summary>
-    protected void Dispose(bool disposing)
-    {
-        if (!_disposed)
-        {
-            NativeMethods.nabto_client_future_free(_handle);
-            LiveNativeObjects.HandleFreed();
-        }
-        _disposed = true;
-    }
-
 }

@@ -55,33 +55,36 @@ internal sealed class NativeStreamBuffer
 public class StreamImpl : Nabto.Edge.Client.IStream
 {
 
-    private IntPtr _handle;
+    private readonly StreamHandle _handle;
     private Nabto.Edge.Client.Impl.NabtoClientImpl _client;
     private Nabto.Edge.Client.Impl.ConnectionImpl _connection;
     private bool _disposed;
 
     internal static Nabto.Edge.Client.IStream Create(Nabto.Edge.Client.Impl.NabtoClientImpl client, Nabto.Edge.Client.Impl.ConnectionImpl connection)
     {
-        IntPtr ptr = NativeMethods.nabto_client_stream_new(connection.GetHandle());
-        if (ptr == IntPtr.Zero)
-        {
-            throw new AllocationException("Could not allocate Stream");
-        }
-        LiveNativeObjects.HandleCreated();
-        return new StreamImpl(client, connection, ptr);
+        var handle = NabtoHandle.Wrap<StreamHandle>(NativeMethods.nabto_client_stream_new(connection.Handle), "Stream");
+        return new StreamImpl(client, connection, handle);
     }
 
-    private IntPtr GetHandle()
+    private StreamHandle Handle
     {
-        if (_disposed)
+        get
         {
-            throw new ObjectDisposedException("Stream", "The Stream instance has been disposed.");
+            if (_disposed)
+            {
+                throw new ObjectDisposedException("Stream", "The Stream instance has been disposed.");
+            }
+            return _handle;
         }
-        return _handle;
     }
 
-    /// <inheritdoc/>
+    /// <summary>Takes ownership of a native stream. Kept for compatibility; use <see cref="IConnection.CreateStream"/>.</summary>
     public StreamImpl(Nabto.Edge.Client.Impl.NabtoClientImpl client, Nabto.Edge.Client.Impl.ConnectionImpl connection, IntPtr handle)
+        : this(client, connection, NabtoHandle.Wrap<StreamHandle>(handle, "Stream"))
+    {
+    }
+
+    private StreamImpl(Nabto.Edge.Client.Impl.NabtoClientImpl client, Nabto.Edge.Client.Impl.ConnectionImpl connection, StreamHandle handle)
     {
         _client = client;
         _connection = connection;
@@ -96,7 +99,7 @@ public class StreamImpl : Nabto.Edge.Client.IStream
 
         var future = FutureImpl.Create(_client);
 
-        NativeMethods.nabto_client_stream_open(GetHandle(), future.GetHandle(), port);
+        NativeMethods.nabto_client_stream_open(Handle, future.Handle, port);
 
         var ec = await future.WaitAsync();
         if (ec == NabtoClientError.OK)
@@ -110,17 +113,17 @@ public class StreamImpl : Nabto.Edge.Client.IStream
     }
 
     // Async methods can't use pointers, so the calls which pass the native buffers are made here.
-    private static unsafe void ReadSome(IntPtr stream, IntPtr future, NativeStreamBuffer op)
+    private static unsafe void ReadSome(StreamHandle stream, FutureHandle future, NativeStreamBuffer op)
     {
         NativeMethods.nabto_client_stream_read_some(stream, future, (byte*)op.Buffer, op.Length, (nuint*)op.ReadLengthSlot);
     }
 
-    private static unsafe void ReadAll(IntPtr stream, IntPtr future, NativeStreamBuffer op)
+    private static unsafe void ReadAll(StreamHandle stream, FutureHandle future, NativeStreamBuffer op)
     {
         NativeMethods.nabto_client_stream_read_all(stream, future, (byte*)op.Buffer, op.Length, (nuint*)op.ReadLengthSlot);
     }
 
-    private static unsafe void Write(IntPtr stream, IntPtr future, NativeStreamBuffer op)
+    private static unsafe void Write(StreamHandle stream, FutureHandle future, NativeStreamBuffer op)
     {
         NativeMethods.nabto_client_stream_write(stream, future, (byte*)op.Buffer, op.Length);
     }
@@ -135,7 +138,7 @@ public class StreamImpl : Nabto.Edge.Client.IStream
 
         var op = new NativeStreamBuffer(max);
 
-        ReadSome(GetHandle(), future.GetHandle(), op);
+        ReadSome(Handle, future.Handle, op);
 
         var ec = await future.WaitAsync();
         // The SDK uses the native buffer until the future resolves. Without this, the buffer may be
@@ -162,7 +165,7 @@ public class StreamImpl : Nabto.Edge.Client.IStream
 
         var op = new NativeStreamBuffer(bytes);
 
-        ReadAll(GetHandle(), future.GetHandle(), op);
+        ReadAll(Handle, future.Handle, op);
 
         var ec = await future.WaitAsync();
         // The SDK uses the native buffer until the future resolves. Without this, the buffer may be
@@ -188,7 +191,7 @@ public class StreamImpl : Nabto.Edge.Client.IStream
 
         var op = new NativeStreamBuffer(data);
 
-        Write(GetHandle(), future.GetHandle(), op);
+        Write(Handle, future.Handle, op);
 
         var ec = await future.WaitAsync();
         // The SDK uses the native buffer until the future resolves. Without this, the buffer may be
@@ -213,7 +216,7 @@ public class StreamImpl : Nabto.Edge.Client.IStream
 
         var future = FutureImpl.Create(_client);
 
-        NativeMethods.nabto_client_stream_close(GetHandle(), future.GetHandle());
+        NativeMethods.nabto_client_stream_close(Handle, future.Handle);
 
         var ec = await future.WaitAsync();
 
@@ -230,39 +233,41 @@ public class StreamImpl : Nabto.Edge.Client.IStream
     /// <inheritdoc/>
     public void Stop()
     {
-        NativeMethods.nabto_client_stream_stop(GetHandle());
+        NativeMethods.nabto_client_stream_stop(Handle);
     }
 
     /// <inheritdoc/>
     public void Dispose()
     {
         Dispose(true);
-        GC.SuppressFinalize(this);
     }
 
     /// <inheritdoc/>
     public ValueTask DisposeAsync()
     {
         Dispose(true);
-        GC.SuppressFinalize(this);
         return ValueTask.CompletedTask;
     }
 
-    /// <inheritdoc/>
-    ~StreamImpl()
-    {
-        Dispose(false);
-    }
-
-    /// <summary>Do the actual resource disposal here</summary>
+    /// <summary>
+    /// Stops and frees the stream. Safe to call more than once and from several threads at once:
+    /// calls running on other threads keep the native object alive until they return.
+    /// </summary>
     protected void Dispose(bool disposing)
     {
-        if (!_disposed)
+        if (_disposed)
         {
-            Stop();
-            NativeMethods.nabto_client_stream_free(_handle);
-            LiveNativeObjects.HandleFreed();
-            _disposed = true;
+            return;
         }
+        _disposed = true;
+        try
+        {
+            NativeMethods.nabto_client_stream_stop(_handle);
+        }
+        catch (ObjectDisposedException)
+        {
+            // Disposed on another thread at the same time.
+        }
+        _handle.Dispose();
     }
 }

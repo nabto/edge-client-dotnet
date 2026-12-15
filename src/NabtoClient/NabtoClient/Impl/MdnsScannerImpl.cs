@@ -71,7 +71,7 @@ internal class MdnsScannerImpl : Nabto.Edge.Client.IMdnsScanner
         {
             throw new ObjectDisposedException("MdnsScanner", "The MdnsScanner has been disposed.");
         }
-        int ec = NativeMethods.nabto_client_mdns_resolver_init_listener(_client.GetHandle(), _listener.GetHandle(), _subtype);
+        int ec = NativeMethods.nabto_client_mdns_resolver_init_listener(_client.Handle, _listener.Handle, _subtype);
         if (ec != 0)
         {
             throw NabtoExceptionFactory.Create(ec);
@@ -91,7 +91,7 @@ internal class MdnsScannerImpl : Nabto.Edge.Client.IMdnsScanner
     }
 
     // An async method can't use pointers, so the call with the pointer to the slot is made here.
-    private static unsafe void RequestResult(IntPtr listener, IntPtr future, IntPtr resultSlot)
+    private static unsafe void RequestResult(ListenerHandle listener, FutureHandle future, IntPtr resultSlot)
     {
         NativeMethods.nabto_client_listener_new_mdns_result(listener, future, (IntPtr*)resultSlot);
     }
@@ -105,7 +105,7 @@ internal class MdnsScannerImpl : Nabto.Edge.Client.IMdnsScanner
 
         while (true)
         {
-            RequestResult(_listener.GetHandle(), _future.GetHandle(), resultSlot);
+            RequestResult(_listener.Handle, _future.Handle, resultSlot);
             var ec = await _future.WaitAsync();
 
             if (ec == 0)
