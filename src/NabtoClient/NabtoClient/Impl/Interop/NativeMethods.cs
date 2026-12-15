@@ -115,7 +115,7 @@ internal static unsafe partial class NativeMethods
     [LibraryImport(Library)]
     internal static partial int nabto_client_connection_events_init_listener(IntPtr connection, IntPtr listener);
 
-    /// <param name="connectionEvent">Native memory; written when the future resolves.</param>
+    // connectionEvent: Native memory; written when the future resolves.
     [LibraryImport(Library)]
     internal static partial void nabto_client_listener_connection_event(IntPtr listener, IntPtr future, int* connectionEvent);
 
@@ -179,7 +179,7 @@ internal static unsafe partial class NativeMethods
     [LibraryImport(Library)]
     internal static partial int nabto_client_coap_get_response_content_format(IntPtr coap, out ushort contentFormat);
 
-    /// <param name="payload">Owned by the request; valid until it is freed.</param>
+    // payload: Owned by the request; valid until it is freed.
     [LibraryImport(Library)]
     internal static partial int nabto_client_coap_get_response_payload(IntPtr coap, out byte* payload, out nuint payloadLength);
 
@@ -198,17 +198,17 @@ internal static unsafe partial class NativeMethods
     [LibraryImport(Library)]
     internal static partial void nabto_client_stream_open(IntPtr stream, IntPtr future, uint port);
 
-    /// <param name="buffer">Native memory; written until the future resolves.</param>
-    /// <param name="readLength">Native memory; written when the future resolves.</param>
+    // buffer: Native memory; written until the future resolves.
+    // readLength: Native memory; written when the future resolves.
     [LibraryImport(Library)]
     internal static partial void nabto_client_stream_read_all(IntPtr stream, IntPtr future, byte* buffer, nuint bufferLength, nuint* readLength);
 
-    /// <param name="buffer">Native memory; written until the future resolves.</param>
-    /// <param name="readLength">Native memory; written when the future resolves.</param>
+    // buffer: Native memory; written until the future resolves.
+    // readLength: Native memory; written when the future resolves.
     [LibraryImport(Library)]
     internal static partial void nabto_client_stream_read_some(IntPtr stream, IntPtr future, byte* buffer, nuint bufferLength, nuint* readLength);
 
-    /// <param name="buffer">Must stay valid until the future resolves.</param>
+    // buffer: Must stay valid until the future resolves.
     [LibraryImport(Library)]
     internal static partial void nabto_client_stream_write(IntPtr stream, IntPtr future, byte* buffer, nuint bufferLength);
 
@@ -242,7 +242,7 @@ internal static unsafe partial class NativeMethods
     [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
     internal static partial int nabto_client_mdns_resolver_init_listener(IntPtr client, IntPtr listener, string subType);
 
-    /// <param name="mdnsResult">Native memory; the result pointer is written when the future resolves.</param>
+    // mdnsResult: Native memory; the result pointer is written when the future resolves.
     [LibraryImport(Library)]
     internal static partial void nabto_client_listener_new_mdns_result(IntPtr listener, IntPtr future, IntPtr* mdnsResult);
 
