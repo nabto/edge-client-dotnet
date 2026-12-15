@@ -1,34 +1,90 @@
 name: dotnet package
 
-on: [push]
+on:
+  push:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   build:
-
+    name: Test (${{ matrix.os }}, ${{ matrix.configuration }})
     runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
-        dotnet-version: ['7.0.x' ]
-        os: [ubuntu-latest, windows-latest, macOS-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        # Some lifetime bugs only show up in Release builds, where the JIT ends variable lifetimes early.
+        configuration: [Debug, Release]
 
     steps:
-      - uses: actions/checkout@v3
-      - name: Setup .NET Core SDK ${{ matrix.dotnet-version }}
-        uses: actions/setup-dotnet@v3
+      - uses: actions/checkout@v7
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: ${{ matrix.dotnet-version }}
+          # The SDK 10 builds the net7.0 projects; the .NET 7 runtime runs their tests.
+          dotnet-version: |
+            7.0.x
+            10.0.x
       - name: Install dependencies
         run: dotnet restore
       - name: Build
-        run: dotnet build --configuration Release --no-restore
+        run: dotnet build --configuration ${{ matrix.configuration }} --no-restore
+      # Fails when a remote test device is down, so that shows up as such and not as test failures.
+      - name: Remote test devices are attached
+        run: dotnet test --configuration ${{ matrix.configuration }} --no-build --filter "Category=Preflight"
       - name: Test
         if: runner.os != 'macOS'
-        run: dotnet test --no-restore --verbosity normal
+        run: dotnet test --configuration ${{ matrix.configuration }} --no-build --verbosity normal --filter "Category!=Preflight"
       # The IamUtil tests connect locally to a test device started by the tests. The GitHub macOS runners do
       # not deliver the local network traffic (it already failed before the 5.16 update), so skip them there.
       - name: Test (macOS)
         if: runner.os == 'macOS'
-        run: dotnet test --no-restore --verbosity normal --filter "FullyQualifiedName!~Nabto.Edge.ClientIam.Tests"
+        run: dotnet test --configuration ${{ matrix.configuration }} --no-build --verbosity normal --filter "Category!=Preflight&FullyQualifiedName!~Nabto.Edge.ClientIam.Tests"
+
+  # Regression tests for findings which are not fixed yet. They are expected to fail until their fix
+  # lands, so this job does not fail the workflow. Windows is included because the B2 allocator
+  # mismatch only matters there.
+  known-failing:
+    name: Known failing regression tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    env:
+      NABTO_RUN_KNOWN_FAILING: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            7.0.x
+            10.0.x
+      - name: Build
+        run: dotnet build --configuration Release
+      - name: Test
+        run: dotnet test --configuration Release --no-build --verbosity normal --filter "Category=Regression"
+
+  # The whole suite with a tiny gen0 budget, so the garbage collector runs and moves objects all the
+  # time. Native code holding on to the address of a managed object then fails here.
+  gc-stress:
+    name: Test with frequent garbage collections
+    runs-on: ubuntu-latest
+    env:
+      DOTNET_GCgen0size: '0x10000'
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            7.0.x
+            10.0.x
+      - name: Build
+        run: dotnet build --configuration Release
+      - name: Test
+        run: dotnet test --configuration Release --no-build --verbosity normal --filter "Category!=Preflight"
