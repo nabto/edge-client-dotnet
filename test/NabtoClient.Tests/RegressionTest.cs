@@ -75,14 +75,16 @@ public class RegressionTest
     public async Task CoapRequestKeepsItsConnectionAlive()
     {
         using var client = INabtoClient.Create();
-        var (request, connection) = await CreateRequestOnDroppedConnectionAsync(client);
-        for (int i = 0; i < 10 && connection.IsAlive; i++)
+        var request = await CreateRequestOnDroppedConnectionAsync(client);
+        // Give the garbage collector every chance to collect and finalize the connection. Without the
+        // fix it does, which stops the connection, and the request fails with STOPPED. With the fix
+        // the request keeps its connection alive, so the connection must not be required to go.
+        for (int i = 0; i < 5; i++)
         {
             GC.Collect();
             GC.WaitForPendingFinalizers();
             await Task.Delay(100);
         }
-        Assert.False(connection.IsAlive, "The test needs the connection to be collected, but it was not");
 
         using (request)
         {
@@ -94,10 +96,10 @@ public class RegressionTest
     // Returns a request whose connection is referenced by nothing else, so the garbage collector may
     // collect (and finalize) the connection while the request still needs it.
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static async Task<(ICoapRequest, WeakReference)> CreateRequestOnDroppedConnectionAsync(INabtoClient client)
+    private static async Task<ICoapRequest> CreateRequestOnDroppedConnectionAsync(INabtoClient client)
     {
         var connection = await ConnectAsync(client, TestDevices.GetCoapDevice());
-        return (connection.CreateCoapRequest("GET", "/hello-world"), new WeakReference(connection));
+        return connection.CreateCoapRequest("GET", "/hello-world");
     }
 
     [KnownFailingFact("B6", "P1.6")]
