@@ -156,6 +156,7 @@ public class TestDeviceRunner : IDisposable
     private Guid _uuid;
 
     private Process _deviceProcess = default!;
+    private Task[] _outputReaders = Array.Empty<Task>();
 
     public string ProductId { get; set; } = TestUtil.RandomProductId();
     public string DeviceId { get; set; } = TestUtil.RandomDeviceId();
@@ -277,8 +278,11 @@ public class TestDeviceRunner : IDisposable
         };
         bool v = _deviceProcess.Start();
 
-        _ = ReadOutputAsync(_deviceProcess.StandardError, _standardError);
-        _ = ReadOutputAsync(_deviceProcess.StandardOutput, _standardOutput);
+        _outputReaders = new[]
+        {
+            ReadOutputAsync(_deviceProcess.StandardError, _standardError),
+            ReadOutputAsync(_deviceProcess.StandardOutput, _standardOutput),
+        };
         _deviceProcess.Exited += this.ProcessExited;
         _deviceProcess.EnableRaisingEvents = true;
     }
@@ -333,6 +337,10 @@ public class TestDeviceRunner : IDisposable
     public void StopDevice()
     {
         _deviceProcess.Kill();
+        // The readers copy the device's output to the log files until the pipes close. Close the
+        // files only after they are done, or they write to a closed file.
+        _deviceProcess.WaitForExit(5000);
+        Task.WaitAll(_outputReaders, TimeSpan.FromSeconds(5));
         _standardError.Close();
         _standardOutput.Close();
     }
