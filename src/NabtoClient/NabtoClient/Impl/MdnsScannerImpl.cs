@@ -3,18 +3,6 @@ using System.Text.Json;
 
 namespace Nabto.Edge.Client.Impl;
 
-internal class PinnedMdnsResultPtr {
-    internal IntPtr Impl;
-    internal GCHandle GcHandle;
-    internal PinnedMdnsResultPtr() {
-        Impl = new IntPtr();
-        GcHandle = GCHandle.Alloc(Impl, GCHandleType.Pinned);
-    }
-    ~PinnedMdnsResultPtr() {
-        GcHandle.Free();
-    }
-}
-
 internal class MdnsResultImpl : Nabto.Edge.Client.MdnsResult
 {
     public static MdnsResultImpl Create(IntPtr result)
@@ -103,26 +91,31 @@ internal class MdnsScannerImpl : Nabto.Edge.Client.IMdnsScanner
 
     private async void StartListen()
     {
-        // make sure the underlying pointer of the mdnsResult stay the same.
-        PinnedMdnsResultPtr mdnsResult = new PinnedMdnsResultPtr();
+        // The SDK writes each result pointer here after the call which asked for it has returned,
+        // so it lives in native memory, which the garbage collector does not move.
+        IntPtr resultSlot = Marshal.AllocHGlobal(IntPtr.Size);
+        LiveNativeObjects.MemoryAllocated();
 
         while (true)
         {
-            NabtoClientNative.nabto_client_listener_new_mdns_result(_listener.GetHandle(), _future.GetHandle(), out mdnsResult.Impl);
+            NabtoClientNative.nabto_client_listener_new_mdns_result(_listener.GetHandle(), _future.GetHandle(), resultSlot);
             var ec = await _future.WaitAsync();
 
             if (ec == 0)
             {
                 LiveNativeObjects.HandleCreated();
-                MdnsResultImpl r = MdnsResultImpl.Create(mdnsResult.Impl);
+                IntPtr mdnsResult = Marshal.ReadIntPtr(resultSlot);
+                MdnsResultImpl r = MdnsResultImpl.Create(mdnsResult);
                 Handlers?.Invoke(r);
-                NabtoClientNative.nabto_client_mdns_result_free(mdnsResult.Impl);
+                NabtoClientNative.nabto_client_mdns_result_free(mdnsResult);
                 LiveNativeObjects.HandleFreed();
             }
             else if (ec == NabtoClientError.STOPPED)
             {
                 _listener.Dispose();
                 _future.Dispose();
+                Marshal.FreeHGlobal(resultSlot);
+                LiveNativeObjects.MemoryFreed();
                 return;
             }
         }

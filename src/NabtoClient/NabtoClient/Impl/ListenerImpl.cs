@@ -8,6 +8,11 @@ internal class ListenerImpl
 
     internal bool _disposed;
 
+    // Stop() and Dispose() are called from different threads: the owner stops the listener while
+    // its event loop frees it after STOPPED. The lock keeps a stop from using a listener which is
+    // being freed.
+    private readonly object _lock = new object();
+
     private static void AssertClientIsAlive(NabtoClientImpl client)
     {
         if (client._disposed)
@@ -47,13 +52,16 @@ internal class ListenerImpl
 
     internal void Stop()
     {
-        if (!_disposed)
+        lock (_lock)
         {
-            NabtoClientNative.nabto_client_listener_stop(_handle);
-        }
-        else
-        {
-            // just nop, don't throw ObjectDisposedException (this only happens when invoked internally); Stop() may be invoked from owner's Dispose()
+            if (!_disposed)
+            {
+                NabtoClientNative.nabto_client_listener_stop(_handle);
+            }
+            else
+            {
+                // just nop, don't throw ObjectDisposedException (this only happens when invoked internally); Stop() may be invoked from owner's Dispose()
+            }
         }
     }
 
@@ -87,11 +95,14 @@ internal class ListenerImpl
     /// <summary>Do the actual resource disposal here</summary>
     protected void Dispose(bool disposing)
     {
-        if (!_disposed)
+        lock (_lock)
         {
-            NabtoClientNative.nabto_client_listener_free(_handle);
-            LiveNativeObjects.HandleFreed();
-            _disposed = true;
+            if (!_disposed)
+            {
+                _disposed = true;
+                NabtoClientNative.nabto_client_listener_free(_handle);
+                LiveNativeObjects.HandleFreed();
+            }
         }
     }
 }

@@ -26,6 +26,7 @@ try
         case "get-options-repeated": Scenarios.GetOptionsRepeated(int.Parse(args[1])); break;
         case "concurrent-dispose": await Scenarios.ConcurrentDispose(int.Parse(args[1])); break;
         case "free-order": await Scenarios.FreeOrder(); break;
+        case "close-then-dispose": await Scenarios.CloseThenDispose(int.Parse(args[1])); break;
         default:
             Console.Error.WriteLine($"unknown scenario {args[0]}");
             return 2;
@@ -195,6 +196,19 @@ static class Scenarios
             var disposers = Enumerable.Range(0, 8).Select(_ => Task.Run(() => connection.Dispose())).ToArray();
             await Task.WhenAll(disposers);
             await Task.WhenAll(users);
+        }
+    }
+
+    // B24: closing a connection ends its event loop, which frees the native listener. Dispose()
+    // right after stops the same listener, and can do so while it is being freed.
+    public static async Task CloseThenDispose(int rounds)
+    {
+        using var client = INabtoClient.Create();
+        for (int i = 0; i < rounds; i++)
+        {
+            var connection = await ConnectAsync(client);
+            await connection.CloseAsync();
+            connection.Dispose();
         }
     }
 

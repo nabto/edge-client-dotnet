@@ -22,7 +22,7 @@ public class RegressionTest
         return connection;
     }
 
-    [KnownFailingFact("B1", "P1.5")]
+    [Fact]
     [Trait("Regression", "B1")]
     public async Task MdnsResultArrivesAfterCompaction()
     {
@@ -152,6 +152,13 @@ public class RegressionTest
     public async Task ConcurrentDisposeOfAConnectionInUse()
     {
         await IsolatedScenario.RunAsync("concurrent-dispose", new[] { "10" }, TestDevices.GetCoapDevice().GetConnectOptions());
+    }
+
+    [Fact]
+    [Trait("Regression", "B24")]
+    public async Task DisposeRightAfterClose()
+    {
+        await IsolatedScenario.RunAsync("close-then-dispose", new[] { "30" }, TestDevices.GetCoapDevice().GetConnectOptions());
     }
 
     [KnownFailingFact("B15", "P1.7")]
