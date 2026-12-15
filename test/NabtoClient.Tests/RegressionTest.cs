@@ -232,7 +232,7 @@ public class RegressionTest
 [Collection(LiveNativeObjectsCollection.Name)]
 public class LeakRegressionTest
 {
-    [KnownFailingFact("B4", "P1.4")]
+    [Fact]
     [Trait("Regression", "B4")]
     public async Task FuturesAreFreedWithoutGarbageCollection()
     {

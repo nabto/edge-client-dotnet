@@ -76,25 +76,8 @@ public class CoapRequestImpl : Nabto.Edge.Client.ICoapRequest
     {
         AssertClientIsAlive();
         AssertSelfIsAlive();
-
-        TaskCompletionSource<Nabto.Edge.Client.ICoapResponse> executeTask = new TaskCompletionSource<Nabto.Edge.Client.ICoapResponse>();
-        var task = executeTask.Task;
-        await using (FutureImpl future = FutureImpl.Create(_client))
-        {
-
-            NativeMethods.nabto_client_coap_execute(_handle, future.Handle);
-
-            var ec = await future.WaitAsync();
-
-            if (ec == NabtoClientError.OK)
-            {
-                return new CoapResponseImpl(this);
-            }
-            else
-            {
-                throw NabtoExceptionFactory.Create(ec);
-            }
-        }
+        await NativeAsync.RunAsync(_client, future => NativeMethods.nabto_client_coap_execute(_handle, future));
+        return new CoapResponseImpl(this);
     }
 
     /// <inheritdoc/>

@@ -94,22 +94,7 @@ public class StreamImpl : Nabto.Edge.Client.IStream
     /// <inheritdoc/>
     public async Task OpenAsync(UInt32 port)
     {
-        TaskCompletionSource openTask = new TaskCompletionSource();
-        var task = openTask.Task;
-
-        var future = FutureImpl.Create(_client);
-
-        NativeMethods.nabto_client_stream_open(Handle, future.Handle, port);
-
-        var ec = await future.WaitAsync();
-        if (ec == NabtoClientError.OK)
-        {
-            return;
-        }
-        else
-        {
-            throw NabtoExceptionFactory.Create(ec);
-        }
+        await NativeAsync.RunAsync(_client, future => NativeMethods.nabto_client_stream_open(Handle, future, port));
     }
 
     // Async methods can't use pointers, so the calls which pass the native buffers are made here.
@@ -131,103 +116,42 @@ public class StreamImpl : Nabto.Edge.Client.IStream
     /// <inheritdoc/>
     public async Task<byte[]> ReadSomeAsync(int max)
     {
-        TaskCompletionSource<byte[]> readTask = new TaskCompletionSource<byte[]>();
-        var task = readTask.Task;
-
-        var future = FutureImpl.Create(_client);
-
         var op = new NativeStreamBuffer(max);
-
-        ReadSome(Handle, future.Handle, op);
-
-        var ec = await future.WaitAsync();
-        // The SDK uses the native buffer until the future resolves. Without this, the buffer may be
-        // finalized (and its memory freed) during the await in Release builds.
+        await NativeAsync.RunAsync(_client, future => ReadSome(Handle, future, op));
+        // The SDK uses the native buffer until the future resolves, and RunAsync returns after that.
+        // Without this, the buffer may be finalized (and its memory freed) during the await in
+        // Release builds.
         GC.KeepAlive(op);
-
-        if (ec == NabtoClientError.OK)
-        {
-            return op.ReadResult();
-        }
-        else
-        {
-            throw NabtoExceptionFactory.Create(ec);
-        }
+        return op.ReadResult();
     }
 
     /// <inheritdoc/>
     public async Task<byte[]> ReadAllAsync(int bytes)
     {
-        TaskCompletionSource<byte[]> readTask = new TaskCompletionSource<byte[]>();
-        var task = readTask.Task;
-
-        var future = FutureImpl.Create(_client);
-
         var op = new NativeStreamBuffer(bytes);
-
-        ReadAll(Handle, future.Handle, op);
-
-        var ec = await future.WaitAsync();
-        // The SDK uses the native buffer until the future resolves. Without this, the buffer may be
-        // finalized (and its memory freed) during the await in Release builds.
+        await NativeAsync.RunAsync(_client, future => ReadAll(Handle, future, op));
+        // The SDK uses the native buffer until the future resolves, and RunAsync returns after that.
+        // Without this, the buffer may be finalized (and its memory freed) during the await in
+        // Release builds.
         GC.KeepAlive(op);
-        if (ec == NabtoClientError.OK)
-        {
-            return op.ReadResult();
-        }
-        else
-        {
-            throw NabtoExceptionFactory.Create(ec);
-        }
+        return op.ReadResult();
     }
 
     /// <inheritdoc/>
     public async Task WriteAsync(byte[] data)
     {
-        TaskCompletionSource writeTask = new TaskCompletionSource();
-        var task = writeTask.Task;
-
-        var future = FutureImpl.Create(_client);
-
         var op = new NativeStreamBuffer(data);
-
-        Write(Handle, future.Handle, op);
-
-        var ec = await future.WaitAsync();
-        // The SDK uses the native buffer until the future resolves. Without this, the buffer may be
-        // finalized (and its memory freed) during the await in Release builds.
+        await NativeAsync.RunAsync(_client, future => Write(Handle, future, op));
+        // The SDK uses the native buffer until the future resolves, and RunAsync returns after that.
+        // Without this, the buffer may be finalized (and its memory freed) during the await in
+        // Release builds.
         GC.KeepAlive(op);
-
-        if (ec == NabtoClientError.OK)
-        {
-            return;
-        }
-        else
-        {
-            throw NabtoExceptionFactory.Create(ec);
-        }
     }
 
     /// <inheritdoc/>
     public async Task CloseAsync()
     {
-        TaskCompletionSource closeTask = new TaskCompletionSource();
-        var task = closeTask.Task;
-
-        var future = FutureImpl.Create(_client);
-
-        NativeMethods.nabto_client_stream_close(Handle, future.Handle);
-
-        var ec = await future.WaitAsync();
-
-        if (ec == NabtoClientError.OK)
-        {
-            return;
-        }
-        else
-        {
-            throw NabtoExceptionFactory.Create(ec);
-        }
+        await NativeAsync.RunAsync(_client, future => NativeMethods.nabto_client_stream_close(Handle, future));
     }
 
     /// <inheritdoc/>
