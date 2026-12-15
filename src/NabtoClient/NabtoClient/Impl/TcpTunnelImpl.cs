@@ -40,45 +40,13 @@ public class TcpTunnelImpl : Nabto.Edge.Client.ITcpTunnel
     /// <inheritdoc/>
     public async Task OpenAsync(string service, ushort localPort)
     {
-        TaskCompletionSource openTask = new TaskCompletionSource();
-        var task = openTask.Task;
-
-        var future = FutureImpl.Create(_client);
-
-        NativeMethods.nabto_client_tcp_tunnel_open(Handle, future.Handle, service, localPort);
-
-        var ec = await future.WaitAsync();
-
-        if (ec == NabtoClientError.OK)
-        {
-            return;
-        }
-        else
-        {
-            throw NabtoExceptionFactory.Create(ec);
-        }
+        await NativeAsync.RunAsync(_client, future => NativeMethods.nabto_client_tcp_tunnel_open(Handle, future, service, localPort));
     }
 
     /// <inheritdoc/>
     public async Task CloseAsync()
     {
-        TaskCompletionSource closeTask = new TaskCompletionSource();
-        var task = closeTask.Task;
-
-        var future = FutureImpl.Create(_client);
-
-        NativeMethods.nabto_client_tcp_tunnel_close(Handle, future.Handle);
-
-        var ec = await future.WaitAsync();
-
-        if (ec == NabtoClientError.OK)
-        {
-            return;
-        }
-        else
-        {
-            throw NabtoExceptionFactory.Create(ec);
-        }
+        await NativeAsync.RunAsync(_client, future => NativeMethods.nabto_client_tcp_tunnel_close(Handle, future));
     }
 
     /// <inheritdoc/>

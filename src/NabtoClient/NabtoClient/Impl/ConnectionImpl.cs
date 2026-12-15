@@ -147,23 +147,7 @@ public class ConnectionImpl : Nabto.Edge.Client.IConnection
     public async Task ConnectAsync()
     {
         AssertSelfIsAlive();
-
-        TaskCompletionSource connectTask = new TaskCompletionSource();
-        var task = connectTask.Task;
-
-        var future = FutureImpl.Create(_client);
-
-        NativeMethods.nabto_client_connection_connect(_handle, future.Handle);
-
-        var ec = await future.WaitAsync();
-        if (ec == NabtoClientError.OK)
-        {
-            return;
-        }
-        else
-        {
-            throw NabtoExceptionFactory.Create(ec);
-        }
+        await NativeAsync.RunAsync(_client, future => NativeMethods.nabto_client_connection_connect(_handle, future));
     }
 
 
@@ -171,23 +155,7 @@ public class ConnectionImpl : Nabto.Edge.Client.IConnection
     public async Task CloseAsync()
     {
         AssertSelfIsAlive();
-
-        TaskCompletionSource closeTask = new TaskCompletionSource();
-        var task = closeTask.Task;
-
-        var future = FutureImpl.Create(_client);
-
-        NativeMethods.nabto_client_connection_close(_handle, future.Handle);
-
-        var ec = await future.WaitAsync();
-        if (ec == NabtoClientError.OK)
-        {
-            return;
-        }
-        else
-        {
-            throw NabtoExceptionFactory.Create(ec);
-        }
+        await NativeAsync.RunAsync(_client, future => NativeMethods.nabto_client_connection_close(_handle, future));
     }
 
 
@@ -201,23 +169,7 @@ public class ConnectionImpl : Nabto.Edge.Client.IConnection
     public async Task PasswordAuthenticateAsync(string username, string password)
     {
         AssertSelfIsAlive();
-
-        TaskCompletionSource passwordAuthenticateTask = new TaskCompletionSource();
-        var task = passwordAuthenticateTask.Task;
-
-        var future = FutureImpl.Create(_client);
-
-        NativeMethods.nabto_client_connection_password_authenticate(_handle, username, password, future.Handle);
-
-        var ec = await future.WaitAsync();
-        if (ec == NabtoClientError.OK)
-        {
-            return;
-        }
-        else
-        {
-            throw NabtoExceptionFactory.Create(ec);
-        }
+        await NativeAsync.RunAsync(_client, future => NativeMethods.nabto_client_connection_password_authenticate(_handle, username, password, future));
     }
 
     /// <inheritdoc />

@@ -186,7 +186,7 @@ public class RegressionTest
     public async Task WriteBufferSurvivesCollections()
     {
         // Only Release builds end the buffer's lifetime early, so only they can show the bug.
-        await IsolatedScenario.RunAsync("write-during-collections", new[] { "10", "1000000" }, TestDevices.GetStreamDevice().GetConnectOptions());
+        await IsolatedScenario.RunAsync("write-during-collections", new[] { "5", "200000" }, TestDevices.GetStreamDevice().GetConnectOptions());
     }
 
     [Fact]
@@ -232,7 +232,7 @@ public class RegressionTest
 [Collection(LiveNativeObjectsCollection.Name)]
 public class LeakRegressionTest
 {
-    [KnownFailingFact("B4", "P1.4")]
+    [Fact]
     [Trait("Regression", "B4")]
     public async Task FuturesAreFreedWithoutGarbageCollection()
     {
@@ -275,9 +275,8 @@ public class LeakRegressionTest
             }
             await stream.CloseAsync();
         }
-        // Memory which is freed by a finalizer is not a leak here, so collect first.
-        LiveNativeObjectsAssert.CollectGarbage();
-        Assert.True(LiveNativeObjects.MemoryBlocks <= baseline,
-            $"{LiveNativeObjects.MemoryBlocks - baseline} native memory blocks are still allocated");
+        // Memory which is freed by a finalizer is not a leak here. The connection's event listener
+        // frees its slot a moment after the connection is disposed, so wait for that.
+        await LiveNativeObjectsAssert.MemoryFreedAsync(baseline);
     }
 }

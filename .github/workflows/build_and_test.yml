@@ -31,12 +31,14 @@ jobs:
         run: dotnet restore
       - name: Build
         run: dotnet build --configuration ${{ matrix.configuration }} --no-restore
+      # The test steps run with --blame: when the test host crashes, the log names the test which was
+      # running, and the blame sequence file is in the test results.
       # Fails when a remote test device is down, so that shows up as such and not as test failures.
       - name: Remote test devices are attached
         run: dotnet test --configuration ${{ matrix.configuration }} --no-build --filter "Category=Preflight"
       - name: Test
         if: runner.os != 'macOS'
-        run: dotnet test --configuration ${{ matrix.configuration }} --no-build --verbosity normal --filter "Category!=Preflight"
+        run: dotnet test --configuration ${{ matrix.configuration }} --no-build --verbosity normal --blame --filter "Category!=Preflight"
       # The IamUtil tests (and the mDNS tests) need local network traffic between the test and a device
       # started by the test. On the GitHub macOS runners (macOS 15 and later) Local Network privacy blocks
       # it for command-line processes: the device's mDNS multicast sends fail with EHOSTUNREACH ("No route
@@ -45,7 +47,7 @@ jobs:
       # tests are skipped there (investigated December 2026, plan task P0.7).
       - name: Test (macOS)
         if: runner.os == 'macOS'
-        run: dotnet test --configuration ${{ matrix.configuration }} --no-build --verbosity normal --filter "Category!=Preflight&FullyQualifiedName!~Nabto.Edge.ClientIam.Tests"
+        run: dotnet test --configuration ${{ matrix.configuration }} --no-build --verbosity normal --blame --filter "Category!=Preflight&FullyQualifiedName!~Nabto.Edge.ClientIam.Tests"
 
   # The whole suite with a tiny gen0 budget, so the garbage collector runs and moves objects all the
   # time. Native code holding on to the address of a managed object then fails here.
@@ -65,4 +67,4 @@ jobs:
       - name: Build
         run: dotnet build --configuration Release
       - name: Test
-        run: dotnet test --configuration Release --no-build --verbosity normal --filter "Category!=Preflight"
+        run: dotnet test --configuration Release --no-build --verbosity normal --blame --filter "Category!=Preflight"
