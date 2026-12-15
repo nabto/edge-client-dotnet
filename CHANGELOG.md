@@ -14,7 +14,7 @@
 * Log messages passed to the logger from `SetLogger` now include the SDK module, and the message is passed as a structured argument, so braces in SDK log messages no longer break formatting.
 * Unknown connection events are logged as a warning instead of being dropped silently.
 
-### Fixed
+### Bug fixes
 
 * An async operation (connect, CoAP request, stream or tunnel operation) started while the client was being disposed on another thread could hang forever. Operations on a stopped client now fail with `STOPPED`. Uses `nabto_client_future_set_callback2`, `nabto_client_stop2` and `nabto_client_free2` instead of the deprecated functions.
 
