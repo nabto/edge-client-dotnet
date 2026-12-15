@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using System.Runtime.InteropServices;
 
 namespace Nabto.Edge.Client.Impl;
+using Nabto.Edge.Client.Impl.Interop;
 
 /// <inheritdoc />
 public class ConnectionImpl : Nabto.Edge.Client.IConnection
@@ -40,7 +41,7 @@ public class ConnectionImpl : Nabto.Edge.Client.IConnection
     internal static ConnectionImpl Create(Nabto.Edge.Client.Impl.NabtoClientImpl client)
     {
         AssertClientIsAlive(client);
-        IntPtr ptr = NabtoClientNative.nabto_client_connection_new(client.GetHandle());
+        IntPtr ptr = NativeMethods.nabto_client_connection_new(client.GetHandle());
         if (ptr == IntPtr.Zero)
         {
             throw new AllocationException("Could not allocate Connection");
@@ -68,7 +69,7 @@ public class ConnectionImpl : Nabto.Edge.Client.IConnection
     public void SetOptions(string json)
     {
         AssertSelfIsAlive();
-        int ec = NabtoClientNative.nabto_client_connection_set_options(_handle, json);
+        int ec = NativeMethods.nabto_client_connection_set_options(_handle, json);
         if (ec != 0)
         {
             throw NabtoExceptionFactory.Create(ec);
@@ -84,16 +85,15 @@ public class ConnectionImpl : Nabto.Edge.Client.IConnection
     }
 
     /// <inheritdoc />
-    public string GetOptionsAsJson()
+    public unsafe string GetOptionsAsJson()
     {
         AssertSelfIsAlive();
-        string options;
-        int ec = NabtoClientNative.nabto_client_connection_get_options(_handle, out options);
+        int ec = NativeMethods.nabto_client_connection_get_options(_handle, out byte* options);
         if (ec != 0)
         {
             throw NabtoExceptionFactory.Create(ec);
         }
-        return options;
+        return Utf8.FromSdkAndFree(options);
     }
 
     /// <inheritdoc />
@@ -118,30 +118,28 @@ public class ConnectionImpl : Nabto.Edge.Client.IConnection
 
 
     /// <inheritdoc />
-    public string GetDeviceFingerprint()
+    public unsafe string GetDeviceFingerprint()
     {
         AssertSelfIsAlive();
-        string fingerprint;
-        int ec = NabtoClientNative.nabto_client_connection_get_device_fingerprint(_handle, out fingerprint);
+        int ec = NativeMethods.nabto_client_connection_get_device_fingerprint(_handle, out byte* fingerprint);
         if (ec != 0)
         {
             throw NabtoExceptionFactory.Create(ec);
         }
-        return fingerprint;
+        return Utf8.FromSdkAndFree(fingerprint);
     }
 
 
     /// <inheritdoc />
-    public string GetClientFingerprint()
+    public unsafe string GetClientFingerprint()
     {
         AssertSelfIsAlive();
-        string fingerprint;
-        int ec = NabtoClientNative.nabto_client_connection_get_client_fingerprint(_handle, out fingerprint);
+        int ec = NativeMethods.nabto_client_connection_get_client_fingerprint(_handle, out byte* fingerprint);
         if (ec != 0)
         {
             throw NabtoExceptionFactory.Create(ec);
         }
-        return fingerprint;
+        return Utf8.FromSdkAndFree(fingerprint);
     }
 
 
@@ -155,10 +153,10 @@ public class ConnectionImpl : Nabto.Edge.Client.IConnection
 
         var future = FutureImpl.Create(_client);
 
-        NabtoClientNative.nabto_client_connection_connect(_handle, future.GetHandle());
+        NativeMethods.nabto_client_connection_connect(_handle, future.GetHandle());
 
         var ec = await future.WaitAsync();
-        if (ec == NabtoClientNative.NABTO_CLIENT_EC_OK_value())
+        if (ec == NabtoClientError.OK)
         {
             return;
         }
@@ -179,10 +177,10 @@ public class ConnectionImpl : Nabto.Edge.Client.IConnection
 
         var future = FutureImpl.Create(_client);
 
-        NabtoClientNative.nabto_client_connection_close(_handle, future.GetHandle());
+        NativeMethods.nabto_client_connection_close(_handle, future.GetHandle());
 
         var ec = await future.WaitAsync();
-        if (ec == NabtoClientNative.NABTO_CLIENT_EC_OK_value())
+        if (ec == NabtoClientError.OK)
         {
             return;
         }
@@ -196,7 +194,7 @@ public class ConnectionImpl : Nabto.Edge.Client.IConnection
     /// <inheritdoc/>
     public void Stop()
     {
-        NabtoClientNative.nabto_client_connection_stop(GetHandle());
+        NativeMethods.nabto_client_connection_stop(GetHandle());
     }
 
     /// <inheritdoc />
@@ -209,10 +207,10 @@ public class ConnectionImpl : Nabto.Edge.Client.IConnection
 
         var future = FutureImpl.Create(_client);
 
-        NabtoClientNative.nabto_client_connection_password_authenticate(_handle, username, password, future.GetHandle());
+        NativeMethods.nabto_client_connection_password_authenticate(_handle, username, password, future.GetHandle());
 
         var ec = await future.WaitAsync();
-        if (ec == NabtoClientNative.NABTO_CLIENT_EC_OK_value())
+        if (ec == NabtoClientError.OK)
         {
             return;
         }
@@ -225,19 +223,19 @@ public class ConnectionImpl : Nabto.Edge.Client.IConnection
     /// <inheritdoc />
     public int GetLocalChannelErrorCode()
     {
-        return NabtoClientNative.nabto_client_connection_get_local_channel_error_code(GetHandle());
+        return NativeMethods.nabto_client_connection_get_local_channel_error_code(GetHandle());
     }
 
     /// <inheritdoc />
     public int GetRemoteChannelErrorCode()
     {
-        return NabtoClientNative.nabto_client_connection_get_remote_channel_error_code(GetHandle());
+        return NativeMethods.nabto_client_connection_get_remote_channel_error_code(GetHandle());
     }
 
     /// <inheritdoc />
     public int GetDirectCandidatesChannelErrorCode()
     {
-        return NabtoClientNative.nabto_client_connection_get_direct_candidates_channel_error_code(GetHandle());
+        return NativeMethods.nabto_client_connection_get_direct_candidates_channel_error_code(GetHandle());
     }
 
     /// <inheritdoc />
@@ -262,16 +260,16 @@ public class ConnectionImpl : Nabto.Edge.Client.IConnection
     public IConnection.ConnectionType GetConnectionType()
     {
         int connectionType;
-        int ec = NabtoClientNative.nabto_client_connection_get_type(GetHandle(), out connectionType);
-        if (ec != NabtoClientNative.NABTO_CLIENT_EC_OK_value())
+        int ec = NativeMethods.nabto_client_connection_get_type(GetHandle(), out connectionType);
+        if (ec != NabtoClientError.OK)
         {
             throw NabtoExceptionFactory.Create(ec);
         }
-        switch ((NabtoClientNative.NabtoClientConnectionType)connectionType)
+        switch ((NativeMethods.NabtoClientConnectionType)connectionType)
         {
-            case NabtoClientNative.NabtoClientConnectionType.Direct: return IConnection.ConnectionType.Direct;
-            case NabtoClientNative.NabtoClientConnectionType.Relay: return IConnection.ConnectionType.Relay;
-            default: throw NabtoExceptionFactory.Create(NabtoClientNative.NABTO_CLIENT_EC_UNKNOWN_value());
+            case NativeMethods.NabtoClientConnectionType.Direct: return IConnection.ConnectionType.Direct;
+            case NativeMethods.NabtoClientConnectionType.Relay: return IConnection.ConnectionType.Relay;
+            default: throw NabtoExceptionFactory.Create(NabtoClientError.UNKNOWN);
         }
     }
 
@@ -314,7 +312,7 @@ public class ConnectionImpl : Nabto.Edge.Client.IConnection
                 _connectionEventsListener.Dispose();
             }
             Stop();
-            NabtoClientNative.nabto_client_connection_free(_handle);
+            NativeMethods.nabto_client_connection_free(_handle);
             LiveNativeObjects.HandleFreed();
             _disposed = true;
         }

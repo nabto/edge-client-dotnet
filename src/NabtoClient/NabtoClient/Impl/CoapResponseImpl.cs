@@ -1,4 +1,5 @@
 namespace Nabto.Edge.Client.Impl;
+using Nabto.Edge.Client.Impl.Interop;
 
 /// <inheritdoc />
 public class CoapResponseImpl : Nabto.Edge.Client.ICoapResponse
@@ -24,7 +25,7 @@ public class CoapResponseImpl : Nabto.Edge.Client.ICoapResponse
         AssertRequestIsAlive();
         ushort statusCode = 0;
         int ec;
-        ec = NabtoClientNative.nabto_client_coap_get_response_status_code(_request.GetHandle(), out statusCode);
+        ec = NativeMethods.nabto_client_coap_get_response_status_code(_request.GetHandle(), out statusCode);
         if (ec != 0)
         {
             throw NabtoExceptionFactory.Create(ec);
@@ -37,7 +38,7 @@ public class CoapResponseImpl : Nabto.Edge.Client.ICoapResponse
     {
         AssertRequestIsAlive();
         ushort contentFormat = 0;
-        int ec = NabtoClientNative.nabto_client_coap_get_response_content_format(_request.GetHandle(), out contentFormat);
+        int ec = NativeMethods.nabto_client_coap_get_response_content_format(_request.GetHandle(), out contentFormat);
         if (ec != 0)
         {
             throw NabtoExceptionFactory.Create(ec);
@@ -46,15 +47,14 @@ public class CoapResponseImpl : Nabto.Edge.Client.ICoapResponse
     }
 
     /// <inheritdoc/>
-    public byte[] GetResponsePayload()
+    public unsafe byte[] GetResponsePayload()
     {
         AssertRequestIsAlive();
-        byte[] payload;
-        int ec = NabtoClientNative.nabto_client_coap_get_response_payload(_request.GetHandle(), out payload);
+        int ec = NativeMethods.nabto_client_coap_get_response_payload(_request.GetHandle(), out byte* payload, out nuint length);
         if (ec != 0)
         {
             throw NabtoExceptionFactory.Create(ec);
         }
-        return payload;
+        return new ReadOnlySpan<byte>(payload, checked((int)length)).ToArray();
     }
 }

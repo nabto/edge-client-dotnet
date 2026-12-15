@@ -1,4 +1,5 @@
 namespace Nabto.Edge.Client.Impl;
+using Nabto.Edge.Client.Impl.Interop;
 
 /// <inheritdoc />
 public class CoapRequestImpl : Nabto.Edge.Client.ICoapRequest
@@ -35,7 +36,7 @@ public class CoapRequestImpl : Nabto.Edge.Client.ICoapRequest
     internal static CoapRequestImpl Create(Nabto.Edge.Client.Impl.NabtoClientImpl client, Nabto.Edge.Client.Impl.ConnectionImpl connection, string method, string path)
     {
         AssertConnectionIsAlive(connection);
-        IntPtr handle = NabtoClientNative.nabto_client_coap_new(connection.GetHandle(), method, path);
+        IntPtr handle = NativeMethods.nabto_client_coap_new(connection.GetHandle(), method, path);
         if (handle == IntPtr.Zero)
         {
             throw new AllocationException("Could not allocate CoapRequest");
@@ -56,10 +57,19 @@ public class CoapRequestImpl : Nabto.Edge.Client.ICoapRequest
     }
 
     /// <inheritdoc />
-    public void SetRequestPayload(ushort contentFormat, byte[] data)
+    public unsafe void SetRequestPayload(ushort contentFormat, byte[] data)
     {
         AssertSelfIsAlive();
-        int ec = NabtoClientNative.nabto_client_coap_set_request_payload(_handle, contentFormat, data);
+        int ec;
+        // The SDK copies the payload. An empty array gives a null pointer with length 0.
+        fixed (byte* payload = data)
+        {
+            ec = NativeMethods.nabto_client_coap_set_request_payload(_handle, contentFormat, payload, (nuint)data.Length);
+        }
+        if (ec != NabtoClientError.OK)
+        {
+            throw NabtoExceptionFactory.Create(ec);
+        }
     }
 
     /// <inheritdoc />
@@ -73,11 +83,11 @@ public class CoapRequestImpl : Nabto.Edge.Client.ICoapRequest
         await using (FutureImpl future = FutureImpl.Create(_client))
         {
 
-            NabtoClientNative.nabto_client_coap_execute(_handle, future.GetHandle());
+            NativeMethods.nabto_client_coap_execute(_handle, future.GetHandle());
 
             var ec = await future.WaitAsync();
 
-            if (ec == NabtoClientNative.NABTO_CLIENT_EC_OK_value())
+            if (ec == NabtoClientError.OK)
             {
                 return new CoapResponseImpl(this);
             }
@@ -107,7 +117,7 @@ public class CoapRequestImpl : Nabto.Edge.Client.ICoapRequest
     public void Stop()
     {
         AssertSelfIsAlive();
-        NabtoClientNative.nabto_client_coap_stop(_handle);
+        NativeMethods.nabto_client_coap_stop(_handle);
     }
 
     /// <inheritdoc/>
@@ -122,7 +132,7 @@ public class CoapRequestImpl : Nabto.Edge.Client.ICoapRequest
         if (!_disposed)
         {
             Stop();
-            NabtoClientNative.nabto_client_coap_free(_handle);
+            NativeMethods.nabto_client_coap_free(_handle);
             LiveNativeObjects.HandleFreed();
             _disposed = true;
         }

@@ -1,13 +1,17 @@
 using Microsoft.Extensions.Logging;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace Nabto.Edge.Client.Impl;
+using Nabto.Edge.Client.Impl.Interop;
 
 /// <inheritdoc/>
 public class NabtoClientImpl : Nabto.Edge.Client.INabtoClient
 {
     private IntPtr _handle;
-    private NabtoClientNative.LogCallbackFunc? _logCallback;
+    // Weak, so the log callback does not keep the client alive. Freed when the client is freed,
+    // after which the SDK makes no more callbacks.
+    private GCHandle? _logHandle;
 
     internal ILogger? Logger { get; private set; }
 
@@ -15,7 +19,7 @@ public class NabtoClientImpl : Nabto.Edge.Client.INabtoClient
 
     internal static NabtoClientImpl Create()
     {
-        IntPtr ptr = Impl.NabtoClientNative.nabto_client_new();
+        IntPtr ptr = NativeMethods.nabto_client_new();
         if (ptr == IntPtr.Zero)
         {
             throw new AllocationException("Could not allocate NabtoClient");
@@ -55,7 +59,7 @@ public class NabtoClientImpl : Nabto.Edge.Client.INabtoClient
     {
         if (!_disposed)
         {
-            int ec = NabtoClientNative.nabto_client_free2(_handle);
+            int ec = NativeMethods.nabto_client_free2(_handle);
             if (ec != NabtoClientError.OK)
             {
                 // COULD_BLOCK: called from an SDK callback thread, nothing is freed.
@@ -66,6 +70,8 @@ public class NabtoClientImpl : Nabto.Edge.Client.INabtoClient
                 return;
             }
             LiveNativeObjects.HandleFreed();
+            _logHandle?.Free();
+            _logHandle = null;
             _disposed = true;
         }
     }
@@ -73,7 +79,7 @@ public class NabtoClientImpl : Nabto.Edge.Client.INabtoClient
     /// <inheritdoc/>
     public void Stop()
     {
-        int ec = NabtoClientNative.nabto_client_stop2(GetHandle());
+        int ec = NativeMethods.nabto_client_stop2(GetHandle());
         if (ec != NabtoClientError.OK)
         {
             throw NabtoExceptionFactory.Create(ec);
@@ -92,21 +98,20 @@ public class NabtoClientImpl : Nabto.Edge.Client.INabtoClient
     }
 
     /// <inheritdoc/>
-    public string GetVersion()
+    public unsafe string GetVersion()
     {
-        return NabtoClientNative.nabto_client_version();
+        return Utf8.FromSdk(NativeMethods.nabto_client_version());
     }
 
     /// <inheritdoc/>
-    public string CreatePrivateKey()
+    public unsafe string CreatePrivateKey()
     {
-        string privateKey;
-        int ec = NabtoClientNative.nabto_client_create_private_key(GetHandle(), out privateKey);
+        int ec = NativeMethods.nabto_client_create_private_key(GetHandle(), out byte* privateKey);
         if (ec != 0)
         {
             throw NabtoExceptionFactory.Create(ec);
         }
-        return privateKey;
+        return Utf8.FromSdkAndFree(privateKey);
     }
 
     /// <inheritdoc/>
@@ -131,7 +136,7 @@ public class NabtoClientImpl : Nabto.Edge.Client.INabtoClient
 } NabtoClientLogSeverity;
 */
 
-    private LogLevel NabtoLogLevelToLogLevel(int level)
+    private static LogLevel NabtoLogLevelToLogLevel(int level)
     {
         switch (level)
         {
@@ -144,24 +149,62 @@ public class NabtoClientImpl : Nabto.Edge.Client.INabtoClient
         }
     }
 
-    /// <inheritdoc/>
-    public void SetLogger(ILogger logger)
+    // The most verbose SDK level the logger has enabled, so the SDK does not produce messages which
+    // the logger drops.
+    private static string SdkLogLevel(ILogger logger)
     {
-        int ec = NabtoClientNative.nabto_client_set_log_level(GetHandle(), "trace");
-        if (ec != 0)
+        if (logger.IsEnabled(LogLevel.Trace)) return "trace";
+        if (logger.IsEnabled(LogLevel.Debug)) return "debug";
+        if (logger.IsEnabled(LogLevel.Information)) return "info";
+        if (logger.IsEnabled(LogLevel.Warning)) return "warn";
+        return "error";
+    }
+
+    // Called by the SDK on its threads. An exception must not escape into native code, where it ends
+    // the process, so a failing logger loses the message instead.
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static unsafe void LogCallback(IntPtr logMessage, IntPtr userData)
+    {
+        try
+        {
+            if (GCHandle.FromIntPtr(userData).Target is not NabtoClientImpl client || client.Logger is not { } logger)
+            {
+                return;
+            }
+            LogLevel level = NabtoLogLevelToLogLevel(NativeMethods.nabto_client_log_message_get_severity(logMessage));
+            if (!logger.IsEnabled(level))
+            {
+                return;
+            }
+            string module = Utf8.FromSdk(NativeMethods.nabto_client_log_message_get_module(logMessage));
+            string message = Utf8.FromSdk(NativeMethods.nabto_client_log_message_get_message(logMessage));
+            // Pass the message as an argument, not as the template, so braces in it are not parsed as placeholders.
+            Microsoft.Extensions.Logging.LoggerExtensions.Log(logger, level, "[{Module}] {Message}", module, message);
+        }
+        catch
+        {
+        }
+    }
+
+    /// <inheritdoc/>
+    public unsafe void SetLogger(ILogger logger)
+    {
+        int ec = NativeMethods.nabto_client_set_log_level(GetHandle(), SdkLogLevel(logger));
+        if (ec != NabtoClientError.OK)
         {
             throw NabtoExceptionFactory.Create(ec);
         }
         Logger = logger;
-        _logCallback = (IntPtr logMessage, IntPtr ptr) =>
+        if (_logHandle == null)
         {
-            LogLevel l = NabtoLogLevelToLogLevel(NabtoClientNative.nabto_client_log_message_get_severity(logMessage));
-            string module = NabtoClientNative.nabto_client_log_message_get_module(logMessage);
-            string message = NabtoClientNative.nabto_client_log_message_get_message(logMessage);
-            // Pass the message as an argument, not as the template, so braces in it are not parsed as placeholders.
-            Microsoft.Extensions.Logging.LoggerExtensions.Log(logger, l, "[{Module}] {Message}", module, message);
-        };
-        ec = NabtoClientNative.nabto_client_set_log_callback(GetHandle(), _logCallback, IntPtr.Zero);
-        //ec = NabtoClientNative.nabto_client_set_log_callback(GetHandle(), (ref NabtoClientNative.LogMessage logMessage, IntPtr ptr) =>  Microsoft.Extensions.Logging.LoggerExtensions.Log(logger, NabtoLogLevelToLogLevel(logMessage.severity), logMessage.message), IntPtr.Zero);
+            var handle = GCHandle.Alloc(this, GCHandleType.Weak);
+            ec = NativeMethods.nabto_client_set_log_callback(GetHandle(), &LogCallback, GCHandle.ToIntPtr(handle));
+            if (ec != NabtoClientError.OK)
+            {
+                handle.Free();
+                throw NabtoExceptionFactory.Create(ec);
+            }
+            _logHandle = handle;
+        }
     }
 }

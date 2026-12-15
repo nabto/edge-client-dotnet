@@ -13,12 +13,21 @@ public class LocalAllowAllIamFixture : IAsyncLifetime, IDisposable
 
     protected Nabto.Edge.Client.Tests.TestDeviceRunner _testDevice = new TestDeviceRunner();
 
+    private readonly string _privateKey;
+
     public LocalAllowAllIamFixture()
     {
         _client = Nabto.Edge.Client.INabtoClient.Create();
-        _connection = _client.CreateConnection();
-        _connection.SetOptions(new ConnectionOptions { ProductId = _testDevice.ProductId, DeviceId = _testDevice.DeviceId, Local = true, Remote = false });
-        _connection.SetOptions(new ConnectionOptions { PrivateKey = _client.CreatePrivateKey() });
+        _privateKey = _client.CreatePrivateKey();
+        _connection = CreateConnection();
+    }
+
+    private Nabto.Edge.Client.IConnection CreateConnection()
+    {
+        var connection = _client.CreateConnection();
+        connection.SetOptions(GetConnectionOptions());
+        connection.SetOptions(new ConnectionOptions { PrivateKey = _privateKey });
+        return connection;
     }
 
     public void Dispose()
@@ -38,7 +47,23 @@ public class LocalAllowAllIamFixture : IAsyncLifetime, IDisposable
 
     public async Task InitializeAsync()
     {
-        await _connection.ConnectAsync();
+        // The device was started by this fixture a moment ago and may not be discoverable on the
+        // local network yet (seen on the Windows runners), so the first connect is retried.
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+        while (true)
+        {
+            try
+            {
+                await _connection.ConnectAsync();
+                return;
+            }
+            catch (NabtoException e) when (e.ErrorCode == NabtoClientError.NO_CHANNELS && DateTime.UtcNow < deadline)
+            {
+                _connection.Dispose();
+                _connection = CreateConnection();
+                await Task.Delay(250);
+            }
+        }
     }
 
     public async Task<string> CreateDefaultUser()

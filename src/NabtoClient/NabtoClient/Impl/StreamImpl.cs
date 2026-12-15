@@ -1,76 +1,53 @@
 using System.Runtime.InteropServices;
 
 namespace Nabto.Edge.Client.Impl;
+using Nabto.Edge.Client.Impl.Interop;
 
-internal class ReadOperation
+/// <summary>
+/// Native memory for one stream operation: the data, and for reads the length which the SDK writes
+/// when the read completes. The SDK uses it until the operation's future resolves; the async method
+/// which awaits that future holds this object, and the finalizer frees the memory afterwards.
+/// </summary>
+internal sealed class NativeStreamBuffer
 {
-    // Wrapper class such that the underlying data object can be pinned.
-    internal ReadOperationImpl Impl { get;  }
-    internal GCHandle GcHandle;
-    internal ReadOperation(int bufferSize)
-    {
-        Impl = new ReadOperationImpl(bufferSize);
-        GcHandle = GCHandle.Alloc(Impl, GCHandleType.Pinned);
-    }
-    ~ReadOperation() {
-        GcHandle.Free();
-    }
-}
-
-internal class ReadOperationImpl
-{
-
     internal IntPtr Buffer { get; }
-    internal UIntPtr ReadLength;
-    internal UIntPtr BufferLength;
+    internal nuint Length { get; }
+    internal IntPtr ReadLengthSlot { get; }
 
-    internal ReadOperationImpl(int bufferSize)
+    internal NativeStreamBuffer(int length)
     {
-        Buffer = Marshal.AllocHGlobal(bufferSize);
+        if (length < 0)
+        {
+            // A negative length would reach the SDK as a huge buffer size.
+            throw new ArgumentOutOfRangeException(nameof(length), length, "The length must not be negative.");
+        }
+        Length = (nuint)length;
+        Buffer = Marshal.AllocHGlobal(Math.Max(length, 1));
+        ReadLengthSlot = Marshal.AllocHGlobal(IntPtr.Size);
         LiveNativeObjects.MemoryAllocated();
-        BufferLength = (UIntPtr)bufferSize;
+        LiveNativeObjects.MemoryAllocated();
     }
 
-    ~ReadOperationImpl()
+    internal NativeStreamBuffer(byte[] data) : this(data.Length)
+    {
+        Marshal.Copy(data, 0, Buffer, data.Length);
+    }
+
+    /// <summary>The bytes a completed read put in the buffer.</summary>
+    internal byte[] ReadResult()
+    {
+        int length = checked((int)(nint)Marshal.ReadIntPtr(ReadLengthSlot));
+        var result = new byte[length];
+        Marshal.Copy(Buffer, result, 0, length);
+        return result;
+    }
+
+    ~NativeStreamBuffer()
     {
         Marshal.FreeHGlobal(Buffer);
+        Marshal.FreeHGlobal(ReadLengthSlot);
         LiveNativeObjects.MemoryFreed();
-    }
-}
-
-internal class WriteOperation {
-    // Wrapper class such that the underlying data object can be pinned.
-    internal WriteOperationImpl Impl { get;  }
-    internal GCHandle GcHandle;
-    internal WriteOperation(byte[] data)
-    {
-        Impl = new WriteOperationImpl(data);
-        GcHandle = GCHandle.Alloc(Impl, GCHandleType.Pinned);
-    }
-    ~WriteOperation() {
-        GcHandle.Free();
-    }
-}
-
-internal class WriteOperationImpl
-{
-
-    internal IntPtr Buffer { get; }
-    internal UIntPtr BufferLength { get; }
-    internal WriteOperationImpl(byte[] data)
-    {
-        BufferLength = (UIntPtr)data.Length;
-        Buffer = Marshal.AllocHGlobal(data.Length);
-        LiveNativeObjects.MemoryAllocated();
-        for (int i = 0; i < data.Length; i++)
-        {
-            unsafe
-            {
-                byte* b = (byte*)Buffer;
-                b[i] = data[i];
-            }
-
-        }
+        LiveNativeObjects.MemoryFreed();
     }
 }
 
@@ -85,7 +62,7 @@ public class StreamImpl : Nabto.Edge.Client.IStream
 
     internal static Nabto.Edge.Client.IStream Create(Nabto.Edge.Client.Impl.NabtoClientImpl client, Nabto.Edge.Client.Impl.ConnectionImpl connection)
     {
-        IntPtr ptr = NabtoClientNative.nabto_client_stream_new(connection.GetHandle());
+        IntPtr ptr = NativeMethods.nabto_client_stream_new(connection.GetHandle());
         if (ptr == IntPtr.Zero)
         {
             throw new AllocationException("Could not allocate Stream");
@@ -119,10 +96,10 @@ public class StreamImpl : Nabto.Edge.Client.IStream
 
         var future = FutureImpl.Create(_client);
 
-        NabtoClientNative.nabto_client_stream_open(GetHandle(), future.GetHandle(), port);
+        NativeMethods.nabto_client_stream_open(GetHandle(), future.GetHandle(), port);
 
         var ec = await future.WaitAsync();
-        if (ec == NabtoClientNative.NABTO_CLIENT_EC_OK_value())
+        if (ec == NabtoClientError.OK)
         {
             return;
         }
@@ -130,6 +107,22 @@ public class StreamImpl : Nabto.Edge.Client.IStream
         {
             throw NabtoExceptionFactory.Create(ec);
         }
+    }
+
+    // Async methods can't use pointers, so the calls which pass the native buffers are made here.
+    private static unsafe void ReadSome(IntPtr stream, IntPtr future, NativeStreamBuffer op)
+    {
+        NativeMethods.nabto_client_stream_read_some(stream, future, (byte*)op.Buffer, op.Length, (nuint*)op.ReadLengthSlot);
+    }
+
+    private static unsafe void ReadAll(IntPtr stream, IntPtr future, NativeStreamBuffer op)
+    {
+        NativeMethods.nabto_client_stream_read_all(stream, future, (byte*)op.Buffer, op.Length, (nuint*)op.ReadLengthSlot);
+    }
+
+    private static unsafe void Write(IntPtr stream, IntPtr future, NativeStreamBuffer op)
+    {
+        NativeMethods.nabto_client_stream_write(stream, future, (byte*)op.Buffer, op.Length);
     }
 
     /// <inheritdoc/>
@@ -140,24 +133,18 @@ public class StreamImpl : Nabto.Edge.Client.IStream
 
         var future = FutureImpl.Create(_client);
 
-        var op = new ReadOperation(max);
+        var op = new NativeStreamBuffer(max);
 
-        NabtoClientNative.nabto_client_stream_read_some(GetHandle(), future.GetHandle(), op.Impl.Buffer, op.Impl.BufferLength, out op.Impl.ReadLength);
+        ReadSome(GetHandle(), future.GetHandle(), op);
 
         var ec = await future.WaitAsync();
+        // The SDK uses the native buffer until the future resolves. Without this, the buffer may be
+        // finalized (and its memory freed) during the await in Release builds.
+        GC.KeepAlive(op);
 
-        if (ec == NabtoClientNative.NABTO_CLIENT_EC_OK_value())
+        if (ec == NabtoClientError.OK)
         {
-            var data = new byte[op.Impl.ReadLength];
-            unsafe
-            {
-                byte* b = (byte*)op.Impl.Buffer;
-                for (uint i = 0; i < (uint)op.Impl.ReadLength; i++)
-                {
-                    data[i] = b[i];
-                }
-                return data;
-            }
+            return op.ReadResult();
         }
         else
         {
@@ -173,23 +160,17 @@ public class StreamImpl : Nabto.Edge.Client.IStream
 
         var future = FutureImpl.Create(_client);
 
-        var op = new ReadOperation(bytes);
+        var op = new NativeStreamBuffer(bytes);
 
-        NabtoClientNative.nabto_client_stream_read_all(GetHandle(), future.GetHandle(), op.Impl.Buffer, op.Impl.BufferLength, out op.Impl.ReadLength);
+        ReadAll(GetHandle(), future.GetHandle(), op);
 
         var ec = await future.WaitAsync();
-        if (ec == NabtoClientNative.NABTO_CLIENT_EC_OK_value())
+        // The SDK uses the native buffer until the future resolves. Without this, the buffer may be
+        // finalized (and its memory freed) during the await in Release builds.
+        GC.KeepAlive(op);
+        if (ec == NabtoClientError.OK)
         {
-            var data = new byte[op.Impl.ReadLength];
-            unsafe
-            {
-                byte* b = (byte*)op.Impl.Buffer;
-                for (uint i = 0; i < (uint)op.Impl.ReadLength; i++)
-                {
-                    data[i] = b[i];
-                }
-                return data;
-            }
+            return op.ReadResult();
         }
         else
         {
@@ -205,13 +186,16 @@ public class StreamImpl : Nabto.Edge.Client.IStream
 
         var future = FutureImpl.Create(_client);
 
-        var op = new WriteOperation(data);
+        var op = new NativeStreamBuffer(data);
 
-        NabtoClientNative.nabto_client_stream_write(GetHandle(), future.GetHandle(), op.Impl.Buffer, op.Impl.BufferLength);
+        Write(GetHandle(), future.GetHandle(), op);
 
         var ec = await future.WaitAsync();
+        // The SDK uses the native buffer until the future resolves. Without this, the buffer may be
+        // finalized (and its memory freed) during the await in Release builds.
+        GC.KeepAlive(op);
 
-        if (ec == NabtoClientNative.NABTO_CLIENT_EC_OK_value())
+        if (ec == NabtoClientError.OK)
         {
             return;
         }
@@ -229,11 +213,11 @@ public class StreamImpl : Nabto.Edge.Client.IStream
 
         var future = FutureImpl.Create(_client);
 
-        NabtoClientNative.nabto_client_stream_close(GetHandle(), future.GetHandle());
+        NativeMethods.nabto_client_stream_close(GetHandle(), future.GetHandle());
 
         var ec = await future.WaitAsync();
 
-        if (ec == NabtoClientNative.NABTO_CLIENT_EC_OK_value())
+        if (ec == NabtoClientError.OK)
         {
             return;
         }
@@ -246,7 +230,7 @@ public class StreamImpl : Nabto.Edge.Client.IStream
     /// <inheritdoc/>
     public void Stop()
     {
-        NabtoClientNative.nabto_client_stream_stop(GetHandle());
+        NativeMethods.nabto_client_stream_stop(GetHandle());
     }
 
     /// <inheritdoc/>
@@ -276,7 +260,7 @@ public class StreamImpl : Nabto.Edge.Client.IStream
         if (!_disposed)
         {
             Stop();
-            NabtoClientNative.nabto_client_stream_free(_handle);
+            NativeMethods.nabto_client_stream_free(_handle);
             LiveNativeObjects.HandleFreed();
             _disposed = true;
         }

@@ -110,7 +110,7 @@ public class RegressionTest
         await IsolatedScenario.RunAsync("mdns-handler-throws", Array.Empty<string>());
     }
 
-    [KnownFailingFact("B7", "P1.7")]
+    [Fact]
     [Trait("Regression", "B7")]
     public async Task LoggerExceptionDoesNotEndTheProcess()
     {
@@ -143,7 +143,7 @@ public class RegressionTest
             "The Closed event was not delivered after a handler threw on Connected");
     }
 
-    [KnownFailingFact("B10", "P1.6")]
+    [Fact]
     [Trait("Regression", "B10")]
     public async Task EmptyCoapPayload()
     {
@@ -169,7 +169,27 @@ public class RegressionTest
         await IsolatedScenario.RunAsync("close-then-dispose", new[] { "30" }, TestDevices.GetCoapDevice().GetConnectOptions());
     }
 
-    [KnownFailingFact("B15", "P1.7")]
+    [Fact]
+    [Trait("Regression", "B26")]
+    public async Task NegativeReadSizeIsRejected()
+    {
+        // A negative size reached the SDK as a huge unsigned buffer size, with a 1 byte buffer.
+        using var client = INabtoClient.Create();
+        using var connection = client.CreateConnection();
+        using var stream = connection.CreateStream();
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => stream.ReadSomeAsync(-1));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => stream.ReadAllAsync(-1));
+    }
+
+    [Fact]
+    [Trait("Regression", "B25")]
+    public async Task WriteBufferSurvivesCollections()
+    {
+        // Only Release builds end the buffer's lifetime early, so only they can show the bug.
+        await IsolatedScenario.RunAsync("write-during-collections", new[] { "10", "1000000" }, TestDevices.GetStreamDevice().GetConnectOptions());
+    }
+
+    [Fact]
     [Trait("Regression", "B15")]
     public async Task LoggerOnlyReceivesEnabledLevels()
     {
@@ -234,7 +254,7 @@ public class LeakRegressionTest
         await LiveNativeObjectsAssert.HandlesFreedAsync(baseline);
     }
 
-    [KnownFailingFact("B9", "P1.4")]
+    [Fact]
     [Trait("Regression", "B9")]
     public async Task StreamWritesDoNotLeakNativeMemory()
     {
