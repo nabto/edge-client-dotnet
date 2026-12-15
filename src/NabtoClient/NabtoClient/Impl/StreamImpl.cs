@@ -16,6 +16,11 @@ internal sealed class NativeStreamBuffer
 
     internal NativeStreamBuffer(int length)
     {
+        if (length < 0)
+        {
+            // A negative length would reach the SDK as a huge buffer size.
+            throw new ArgumentOutOfRangeException(nameof(length), length, "The length must not be negative.");
+        }
         Length = (nuint)length;
         Buffer = Marshal.AllocHGlobal(Math.Max(length, 1));
         ReadLengthSlot = Marshal.AllocHGlobal(IntPtr.Size);
@@ -133,6 +138,9 @@ public class StreamImpl : Nabto.Edge.Client.IStream
         ReadSome(GetHandle(), future.GetHandle(), op);
 
         var ec = await future.WaitAsync();
+        // The SDK uses the native buffer until the future resolves. Without this, the buffer may be
+        // finalized (and its memory freed) during the await in Release builds.
+        GC.KeepAlive(op);
 
         if (ec == NabtoClientError.OK)
         {
@@ -157,6 +165,9 @@ public class StreamImpl : Nabto.Edge.Client.IStream
         ReadAll(GetHandle(), future.GetHandle(), op);
 
         var ec = await future.WaitAsync();
+        // The SDK uses the native buffer until the future resolves. Without this, the buffer may be
+        // finalized (and its memory freed) during the await in Release builds.
+        GC.KeepAlive(op);
         if (ec == NabtoClientError.OK)
         {
             return op.ReadResult();
@@ -180,6 +191,9 @@ public class StreamImpl : Nabto.Edge.Client.IStream
         Write(GetHandle(), future.GetHandle(), op);
 
         var ec = await future.WaitAsync();
+        // The SDK uses the native buffer until the future resolves. Without this, the buffer may be
+        // finalized (and its memory freed) during the await in Release builds.
+        GC.KeepAlive(op);
 
         if (ec == NabtoClientError.OK)
         {

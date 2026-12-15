@@ -170,6 +170,26 @@ public class RegressionTest
     }
 
     [Fact]
+    [Trait("Regression", "B26")]
+    public async Task NegativeReadSizeIsRejected()
+    {
+        // A negative size reached the SDK as a huge unsigned buffer size, with a 1 byte buffer.
+        using var client = INabtoClient.Create();
+        using var connection = client.CreateConnection();
+        using var stream = connection.CreateStream();
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => stream.ReadSomeAsync(-1));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => stream.ReadAllAsync(-1));
+    }
+
+    [Fact]
+    [Trait("Regression", "B25")]
+    public async Task WriteBufferSurvivesCollections()
+    {
+        // Only Release builds end the buffer's lifetime early, so only they can show the bug.
+        await IsolatedScenario.RunAsync("write-during-collections", new[] { "10", "1000000" }, TestDevices.GetStreamDevice().GetConnectOptions());
+    }
+
+    [Fact]
     [Trait("Regression", "B15")]
     public async Task LoggerOnlyReceivesEnabledLevels()
     {
