@@ -47,32 +47,6 @@ jobs:
         if: runner.os == 'macOS'
         run: dotnet test --configuration ${{ matrix.configuration }} --no-build --verbosity normal --filter "Category!=Preflight&FullyQualifiedName!~Nabto.Edge.ClientIam.Tests"
 
-  # Regression tests for findings which are not fixed yet. They are expected to fail until their fix
-  # lands, so this job does not fail the workflow. Windows is included because the B2 allocator
-  # mismatch only matters there.
-  known-failing:
-    name: Known failing regression tests (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    continue-on-error: true
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    env:
-      NABTO_RUN_KNOWN_FAILING: '1'
-    steps:
-      - uses: actions/checkout@v7
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: |
-            7.0.x
-            10.0.x
-      - name: Build
-        run: dotnet build --configuration Release
-      - name: Test
-        run: dotnet test --configuration Release --no-build --verbosity normal --filter "Category=Regression"
-
   # The whole suite with a tiny gen0 budget, so the garbage collector runs and moves objects all the
   # time. Native code holding on to the address of a managed object then fails here.
   gc-stress:

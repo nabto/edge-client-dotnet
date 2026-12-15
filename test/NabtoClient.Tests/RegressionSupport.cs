@@ -8,8 +8,8 @@ namespace Nabto.Edge.Client.Tests;
 
 /// <summary>
 /// A regression test for a finding which is not fixed yet, so it fails today. It is skipped unless
-/// NABTO_RUN_KNOWN_FAILING=1, which the "Known failing" CI job sets. The change which fixes the
-/// finding replaces this attribute with [Fact].
+/// NABTO_RUN_KNOWN_FAILING=1, which the manually started "Known failing regression tests" workflow
+/// sets. The change which fixes the finding replaces this attribute with [Fact].
 /// </summary>
 public sealed class KnownFailingFactAttribute : FactAttribute
 {
