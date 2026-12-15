@@ -59,6 +59,26 @@ public static class LiveNativeObjectsAssert
         Assert.True(LiveNativeObjects.Handles <= baseline,
             $"{LiveNativeObjects.Handles - baseline} native handles are still allocated after the work was disposed");
     }
+
+    /// <summary>
+    /// Waits for the number of native memory blocks to drop to the baseline, collecting garbage in
+    /// between, so memory freed by finalizers or by asynchronous cleanup does not count as leaked.
+    /// </summary>
+    public static async Task MemoryFreedAsync(long baseline)
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
+        while (true)
+        {
+            CollectGarbage();
+            if (LiveNativeObjects.MemoryBlocks <= baseline || DateTime.UtcNow >= deadline)
+            {
+                break;
+            }
+            await Task.Delay(50);
+        }
+        Assert.True(LiveNativeObjects.MemoryBlocks <= baseline,
+            $"{LiveNativeObjects.MemoryBlocks - baseline} native memory blocks are still allocated after the work was disposed");
+    }
 }
 
 /// <summary>Runs a scenario of NabtoClient.Isolated in a child process.</summary>

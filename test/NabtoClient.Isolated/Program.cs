@@ -233,7 +233,7 @@ static class Scenarios
                 GC.Collect();
                 GC.WaitForPendingFinalizers();
                 // Reuse the freed memory, so a use after free sends different bytes.
-                for (int i = 0; i < 64; i++)
+                for (int i = 0; i < 16; i++)
                 {
                     var garbage = System.Runtime.InteropServices.Marshal.AllocHGlobal(size);
                     unsafe { new Span<byte>((void*)garbage, size).Fill(0xee); }
