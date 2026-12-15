@@ -106,6 +106,12 @@ public class RegressionTest
     [Trait("Regression", "B6")]
     public async Task MdnsHandlerExceptionDoesNotEndTheProcess()
     {
+        // Like MdnsTest.TestMdnsScan: macOS Local Network privacy blocks multicast on the GitHub
+        // macOS runners, so this is opt in there.
+        if (OperatingSystem.IsMacOS() && Environment.GetEnvironmentVariable("NABTO_TEST_LOCAL_MDNS_DEVICE") != "1")
+        {
+            return;
+        }
         using var device = new TestDeviceRunner();
         await IsolatedScenario.RunAsync("mdns-handler-throws", Array.Empty<string>());
     }
