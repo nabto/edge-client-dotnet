@@ -26,6 +26,12 @@ public class RegressionTest
     [Trait("Regression", "B1")]
     public async Task MdnsResultArrivesAfterCompaction()
     {
+        // Like MdnsTest.TestMdnsScan: the GitHub macOS runners do not deliver local multicast
+        // traffic to the test process, so this is opt in there.
+        if (OperatingSystem.IsMacOS() && Environment.GetEnvironmentVariable("NABTO_TEST_LOCAL_MDNS_DEVICE") != "1")
+        {
+            return;
+        }
         TestDeviceRunner? device = null;
         try
         {
