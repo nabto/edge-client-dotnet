@@ -37,8 +37,12 @@ jobs:
       - name: Test
         if: runner.os != 'macOS'
         run: dotnet test --configuration ${{ matrix.configuration }} --no-build --verbosity normal --filter "Category!=Preflight"
-      # The IamUtil tests connect locally to a test device started by the tests. The GitHub macOS runners do
-      # not deliver the local network traffic (it already failed before the 5.16 update), so skip them there.
+      # The IamUtil tests (and the mDNS tests) need local network traffic between the test and a device
+      # started by the test. On the GitHub macOS runners (macOS 15 and later) Local Network privacy blocks
+      # it for command-line processes: the device's mDNS multicast sends fail with EHOSTUNREACH ("No route
+      # to host"), the system's own dns-sd sees no announcements, and the LocalNetwork subsystem logs a
+      # check of each unsigned test process. The permission can't be granted on the runners, so these
+      # tests are skipped there (investigated December 2026, plan task P0.7).
       - name: Test (macOS)
         if: runner.os == 'macOS'
         run: dotnet test --configuration ${{ matrix.configuration }} --no-build --verbosity normal --filter "Category!=Preflight&FullyQualifiedName!~Nabto.Edge.ClientIam.Tests"

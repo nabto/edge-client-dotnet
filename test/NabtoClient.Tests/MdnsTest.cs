@@ -48,8 +48,9 @@ public class MdnsTest
     [Fact]
     public async Task TestMdnsScan()
     {
-        // macOS (the GitHub macOS runners in particular) does not deliver the local multicast traffic to
-        // the test process, so the scan is opt in there with NABTO_TEST_LOCAL_MDNS_DEVICE=1.
+        // On macOS 15 and later, Local Network privacy blocks multicast for command-line processes which
+        // have not been granted access, as on the GitHub macOS runners (see build_and_test.yml), so the
+        // scan is opt in there with NABTO_TEST_LOCAL_MDNS_DEVICE=1.
         if (OperatingSystem.IsMacOS() && Environment.GetEnvironmentVariable("NABTO_TEST_LOCAL_MDNS_DEVICE") != "1")
         {
             return;
