@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Scenarios which may crash the process when the bug they test is present. NabtoClient.Tests
+       runs each one in a child process and checks its exit code, so a crash fails one test
+       instead of ending the whole test run. -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net7.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\NabtoClient\NabtoClient.csproj" />
+  </ItemGroup>
+
+</Project>

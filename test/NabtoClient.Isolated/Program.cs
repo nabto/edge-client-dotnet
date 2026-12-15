@@ -1,0 +1,244 @@
+using System.Runtime.CompilerServices;
+using System.Threading.Channels;
+using Microsoft.Extensions.Logging;
+using Nabto.Edge.Client;
+
+// Usage: NabtoClient.Isolated <scenario> [args]
+//
+// Scenarios which connect to a device read its connection options (JSON) from the environment
+// variable NABTO_TEST_OPTIONS.
+//
+// Exit code 0 means the scenario passed and 1 that it failed, with the reason on stderr. Any other
+// exit code means the process crashed, which is what these scenarios are meant to catch.
+if (args.Length < 1)
+{
+    Console.Error.WriteLine("usage: NabtoClient.Isolated <scenario> [args]");
+    return 2;
+}
+
+try
+{
+    switch (args[0])
+    {
+        case "mdns-result-after-compaction": await Scenarios.MdnsResultAfterCompaction(); break;
+        case "mdns-handler-throws": await Scenarios.MdnsHandlerThrows(); break;
+        case "logger-throws": await Scenarios.LoggerThrows(); break;
+        case "get-options-repeated": Scenarios.GetOptionsRepeated(int.Parse(args[1])); break;
+        case "concurrent-dispose": await Scenarios.ConcurrentDispose(int.Parse(args[1])); break;
+        case "free-order": await Scenarios.FreeOrder(); break;
+        default:
+            Console.Error.WriteLine($"unknown scenario {args[0]}");
+            return 2;
+    }
+    return 0;
+}
+catch (Exception e)
+{
+    Console.Error.WriteLine(e);
+    return 1;
+}
+
+static class Scenarios
+{
+    private static readonly TimeSpan ResultTimeout = TimeSpan.FromSeconds(10);
+
+    private static async Task<IConnection> ConnectAsync(INabtoClient client)
+    {
+        var options = Environment.GetEnvironmentVariable("NABTO_TEST_OPTIONS")
+            ?? throw new InvalidOperationException("NABTO_TEST_OPTIONS is not set");
+        var connection = client.CreateConnection();
+        connection.SetOptions(options);
+        connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
+        await connection.ConnectAsync();
+        return connection;
+    }
+
+    // B1: the SDK writes each mDNS result pointer into a managed field when a result arrives,
+    // after the native call which got the field's address has returned. The scenario makes sure
+    // the call is waiting (no cached results left), moves the field with a compacting collection,
+    // and then asks the parent for a new device. Its result is written to the old address, so the
+    // wrapper reads a stale or freed result: the scenario crashes or never sees the new device.
+    public static async Task MdnsResultAfterCompaction()
+    {
+        using var client = INabtoClient.Create();
+        using var scanner = client.CreateMdnsScanner();
+        var results = Channel.CreateUnbounded<MdnsResult>();
+        scanner.Handlers += r => results.Writer.TryWrite(r);
+
+        // Allocated just before the field, so the field moves when these are collected.
+        var garbage = Enumerable.Range(0, 10000).Select(_ => new byte[64]).ToList();
+        scanner.Start();
+        while (await ReadAsync(results.Reader, TimeSpan.FromSeconds(2)) != null)
+        {
+        }
+        GC.KeepAlive(garbage);
+        garbage = null;
+        for (int i = 0; i < 3; i++)
+        {
+            GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
+        }
+
+        Console.WriteLine("ready");
+        var deviceId = Console.ReadLine() ?? throw new Exception("no device id on stdin");
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(20);
+        while (true)
+        {
+            var remaining = deadline - DateTime.UtcNow;
+            var result = remaining > TimeSpan.Zero ? await ReadAsync(results.Reader, remaining) : null;
+            if (result == null)
+            {
+                throw new Exception($"no mDNS result for the new device {deviceId}");
+            }
+            if (result.DeviceId == deviceId)
+            {
+                break;
+            }
+        }
+        scanner.Stop();
+        Console.WriteLine("found");
+    }
+
+    private static async Task<T?> ReadAsync<T>(ChannelReader<T> reader, TimeSpan timeout) where T : class
+    {
+        using var cts = new CancellationTokenSource(timeout);
+        try
+        {
+            return await reader.ReadAsync(cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return null;
+        }
+    }
+
+    // B6: the mDNS loop is async void, so an exception from a result handler ends the process.
+    public static async Task MdnsHandlerThrows()
+    {
+        using var client = INabtoClient.Create();
+        using var scanner = client.CreateMdnsScanner();
+        var thrown = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        scanner.Handlers += r =>
+        {
+            if (thrown.TrySetResult())
+            {
+                throw new InvalidOperationException("result handler failure (expected by the test)");
+            }
+        };
+        scanner.Start();
+        if (await Task.WhenAny(thrown.Task, Task.Delay(ResultTimeout)) != thrown.Task)
+        {
+            throw new Exception($"no mDNS result within {ResultTimeout}");
+        }
+        // Without the fix the process has terminated before this delay ends.
+        await Task.Delay(TimeSpan.FromSeconds(3));
+        scanner.Stop();
+    }
+
+    // B7: an exception from the logger crosses into native code, which terminates the process.
+    public static async Task LoggerThrows()
+    {
+        using var client = INabtoClient.Create();
+        client.SetLogger(new ThrowingLogger());
+        using var connection = await ConnectAsync(client);
+        using var request = connection.CreateCoapRequest("GET", "/hello-world");
+        var response = await request.ExecuteAsync();
+        if (response.GetResponseStatusCode() != 205)
+        {
+            throw new Exception($"unexpected status {response.GetResponseStatusCode()}");
+        }
+        await connection.CloseAsync();
+    }
+
+    // B2: the options string is freed by the marshaller with CoTaskMemFree instead of
+    // nabto_client_string_free. On Windows that is a different allocator than the SDK's.
+    public static void GetOptionsRepeated(int count)
+    {
+        using var client = INabtoClient.Create();
+        using var connection = client.CreateConnection();
+        connection.SetOptions(new ConnectionOptions { ProductId = "pr-12345678", DeviceId = "de-12345678" });
+        for (int i = 0; i < count; i++)
+        {
+            var json = connection.GetOptionsAsJson();
+            if (!json.Contains("pr-12345678"))
+            {
+                throw new Exception($"call {i}: unexpected options {json}");
+            }
+            // Allocate, so heap corruption from the previous call is likely to be noticed.
+            _ = new byte[1024];
+        }
+    }
+
+    // B14: Dispose is not thread-safe, so disposing a connection on several threads while others
+    // use it frees the native connection more than once, or while it is being used.
+    public static async Task ConcurrentDispose(int rounds)
+    {
+        using var client = INabtoClient.Create();
+        for (int round = 0; round < rounds; round++)
+        {
+            var connection = await ConnectAsync(client);
+            var users = Enumerable.Range(0, 8).Select(_ => Task.Run(async () =>
+            {
+                while (true)
+                {
+                    try
+                    {
+                        using var request = connection.CreateCoapRequest("GET", "/hello-world");
+                        await request.ExecuteAsync();
+                    }
+                    catch (Exception e) when (e is ObjectDisposedException || e is NabtoException)
+                    {
+                        return;
+                    }
+                }
+            })).ToArray();
+            await Task.Delay(50);
+            var disposers = Enumerable.Range(0, 8).Select(_ => Task.Run(() => connection.Dispose())).ToArray();
+            await Task.WhenAll(disposers);
+            await Task.WhenAll(users);
+        }
+    }
+
+    // B3 (withdrawn): guards that any free order is safe, as the SDK documents by its tests.
+    public static async Task FreeOrder()
+    {
+        var client = INabtoClient.Create();
+        var connection = await ConnectAsync(client);
+        var stream = connection.CreateStream();
+        var tunnel = connection.CreateTcpTunnel();
+        var request = connection.CreateCoapRequest("GET", "/hello-world");
+        client.Dispose();
+        request.Dispose();
+        stream.Dispose();
+        tunnel.Dispose();
+        connection.Dispose();
+
+        await CreateAndDropAsync();
+        for (int i = 0; i < 5; i++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static async Task CreateAndDropAsync()
+    {
+        var client = INabtoClient.Create();
+        var connection = await ConnectAsync(client);
+        connection.CreateStream();
+        connection.CreateTcpTunnel();
+        connection.CreateCoapRequest("GET", "/hello-world");
+    }
+
+    private sealed class ThrowingLogger : ILogger
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            throw new InvalidOperationException("logger failure (expected by the test)");
+        }
+    }
+}
