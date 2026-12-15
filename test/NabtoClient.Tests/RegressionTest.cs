@@ -1,0 +1,263 @@
+using System.Runtime.CompilerServices;
+using Microsoft.Extensions.Logging;
+using Nabto.Edge.Client.Impl;
+
+namespace Nabto.Edge.Client.Tests;
+
+// One test per finding of the December 2026 code review (IDs as in the redesign plan). Tests for
+// findings which are not fixed yet use [KnownFailingFact]. Scenarios which crash the process when
+// the bug is present run in a child process (NabtoClient.Isolated).
+
+[Trait("Category", "Regression")]
+public class RegressionTest
+{
+    private const int Timeout = 120000;
+
+    private static async Task<IConnection> ConnectAsync(INabtoClient client, TestDevice device)
+    {
+        var connection = client.CreateConnection();
+        connection.SetOptions(device.GetConnectOptions());
+        connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
+        await connection.ConnectAsync();
+        return connection;
+    }
+
+    [Fact]
+    [Trait("Regression", "B1")]
+    public async Task MdnsResultArrivesAfterCompaction()
+    {
+        // Like MdnsTest.TestMdnsScan: macOS Local Network privacy blocks multicast on the GitHub
+        // macOS runners, so this is opt in there.
+        if (OperatingSystem.IsMacOS() && Environment.GetEnvironmentVariable("NABTO_TEST_LOCAL_MDNS_DEVICE") != "1")
+        {
+            return;
+        }
+        TestDeviceRunner? device = null;
+        try
+        {
+            // The new device is started once the scenario has moved its result field.
+            var output = await IsolatedScenario.RunAsync("mdns-result-after-compaction", Array.Empty<string>(),
+                respond: line =>
+                {
+                    if (line != "ready")
+                    {
+                        return null;
+                    }
+                    device = new TestDeviceRunner();
+                    return device.DeviceId;
+                });
+            Assert.Contains("found", output);
+        }
+        finally
+        {
+            device?.Dispose();
+        }
+    }
+
+    [Fact(Timeout = Timeout)]
+    [Trait("Regression", "B2")]
+    public async Task GetOptionsRepeatedly()
+    {
+        // The wrong allocator only matters on Windows, and even there corruption may go unnoticed,
+        // so this is a guard; the fix is verified by review (no "out string" marshalling).
+        await IsolatedScenario.RunAsync("get-options-repeated", new[] { "1000" });
+    }
+
+    [Fact(Timeout = Timeout)]
+    [Trait("Regression", "B3")]
+    public async Task AnyFreeOrderIsSafe()
+    {
+        await IsolatedScenario.RunAsync("free-order", Array.Empty<string>(), TestDevices.GetCoapDevice().GetConnectOptions());
+    }
+
+    [KnownFailingFact("B5", "P1.6")]
+    [Trait("Regression", "B5")]
+    public async Task CoapRequestKeepsItsConnectionAlive()
+    {
+        using var client = INabtoClient.Create();
+        var request = await CreateRequestOnDroppedConnectionAsync(client);
+        // Give the garbage collector every chance to collect and finalize the connection. Without the
+        // fix it does, which stops the connection, and the request fails with STOPPED. With the fix
+        // the request keeps its connection alive, so the connection must not be required to go.
+        for (int i = 0; i < 5; i++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            await Task.Delay(100);
+        }
+
+        using (request)
+        {
+            var response = await request.ExecuteAsync();
+            Assert.Equal(205, response.GetResponseStatusCode());
+        }
+    }
+
+    // Returns a request whose connection is referenced by nothing else, so the garbage collector may
+    // collect (and finalize) the connection while the request still needs it.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static async Task<ICoapRequest> CreateRequestOnDroppedConnectionAsync(INabtoClient client)
+    {
+        var connection = await ConnectAsync(client, TestDevices.GetCoapDevice());
+        return connection.CreateCoapRequest("GET", "/hello-world");
+    }
+
+    [KnownFailingFact("B6", "P1.6")]
+    [Trait("Regression", "B6")]
+    public async Task MdnsHandlerExceptionDoesNotEndTheProcess()
+    {
+        using var device = new TestDeviceRunner();
+        await IsolatedScenario.RunAsync("mdns-handler-throws", Array.Empty<string>());
+    }
+
+    [KnownFailingFact("B7", "P1.7")]
+    [Trait("Regression", "B7")]
+    public async Task LoggerExceptionDoesNotEndTheProcess()
+    {
+        await IsolatedScenario.RunAsync("logger-throws", Array.Empty<string>(), TestDevices.GetCoapDevice().GetConnectOptions());
+    }
+
+    [KnownFailingFact("B8", "P1.6")]
+    [Trait("Regression", "B8")]
+    public async Task ConnectionEventsContinueAfterHandlerThrows()
+    {
+        using var client = INabtoClient.Create();
+        using var connection = client.CreateConnection();
+        connection.SetOptions(TestDevices.GetCoapDevice().GetConnectOptions());
+        connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
+        var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        connection.ConnectionEventHandlers += e =>
+        {
+            if (e == IConnection.ConnectionEvent.Connected)
+            {
+                throw new InvalidOperationException("event handler failure (expected by the test)");
+            }
+            if (e == IConnection.ConnectionEvent.Closed)
+            {
+                closed.TrySetResult();
+            }
+        };
+        await connection.ConnectAsync();
+        await connection.CloseAsync();
+        Assert.True(await Task.WhenAny(closed.Task, Task.Delay(TimeSpan.FromSeconds(10))) == closed.Task,
+            "The Closed event was not delivered after a handler threw on Connected");
+    }
+
+    [KnownFailingFact("B10", "P1.6")]
+    [Trait("Regression", "B10")]
+    public async Task EmptyCoapPayload()
+    {
+        using var client = INabtoClient.Create();
+        using var connection = await ConnectAsync(client, TestDevices.GetCoapDevice());
+        using var request = connection.CreateCoapRequest("GET", "/hello-world");
+        request.SetRequestPayload(CoapContentFormat.TEXT_PLAIN, Array.Empty<byte>());
+        var response = await request.ExecuteAsync();
+        Assert.Equal(205, response.GetResponseStatusCode());
+    }
+
+    [KnownFailingFact("B14", "P1.3")]
+    [Trait("Regression", "B14")]
+    public async Task ConcurrentDisposeOfAConnectionInUse()
+    {
+        await IsolatedScenario.RunAsync("concurrent-dispose", new[] { "10" }, TestDevices.GetCoapDevice().GetConnectOptions());
+    }
+
+    [Fact]
+    [Trait("Regression", "B24")]
+    public async Task DisposeRightAfterClose()
+    {
+        await IsolatedScenario.RunAsync("close-then-dispose", new[] { "30" }, TestDevices.GetCoapDevice().GetConnectOptions());
+    }
+
+    [KnownFailingFact("B15", "P1.7")]
+    [Trait("Regression", "B15")]
+    public async Task LoggerOnlyReceivesEnabledLevels()
+    {
+        var logger = new RecordingLogger(LogLevel.Warning);
+        using var client = INabtoClient.Create();
+        client.SetLogger(logger);
+        using var connection = await ConnectAsync(client, TestDevices.GetCoapDevice());
+        await connection.CloseAsync();
+        Assert.Equal(0, logger.DisabledLevelCalls);
+    }
+
+    private sealed class RecordingLogger : ILogger
+    {
+        private readonly LogLevel _minimum;
+        private int _disabledLevelCalls;
+
+        public RecordingLogger(LogLevel minimum)
+        {
+            _minimum = minimum;
+        }
+
+        public int DisabledLevelCalls => _disabledLevelCalls;
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => logLevel >= _minimum;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (!IsEnabled(logLevel))
+            {
+                Interlocked.Increment(ref _disabledLevelCalls);
+            }
+        }
+    }
+}
+
+// Leak tests: they compare the global live-object counts, so they run alone.
+[Trait("Category", "Regression")]
+[Collection(LiveNativeObjectsCollection.Name)]
+public class LeakRegressionTest
+{
+    [KnownFailingFact("B4", "P1.4")]
+    [Trait("Regression", "B4")]
+    public async Task FuturesAreFreedWithoutGarbageCollection()
+    {
+        LiveNativeObjectsAssert.CollectGarbage();
+        var baseline = LiveNativeObjects.Handles;
+        using (var client = INabtoClient.Create())
+        {
+            using var connection = client.CreateConnection();
+            connection.SetOptions(TestDevices.GetCoapDevice().GetConnectOptions());
+            connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
+            await connection.ConnectAsync();
+            for (int i = 0; i < 3; i++)
+            {
+                using var request = connection.CreateCoapRequest("GET", "/hello-world");
+                await request.ExecuteAsync();
+            }
+            await connection.CloseAsync();
+        }
+        await LiveNativeObjectsAssert.HandlesFreedAsync(baseline);
+    }
+
+    [KnownFailingFact("B9", "P1.4")]
+    [Trait("Regression", "B9")]
+    public async Task StreamWritesDoNotLeakNativeMemory()
+    {
+        LiveNativeObjectsAssert.CollectGarbage();
+        var baseline = LiveNativeObjects.MemoryBlocks;
+        using (var client = INabtoClient.Create())
+        {
+            using var connection = client.CreateConnection();
+            connection.SetOptions(TestDevices.GetStreamDevice().GetConnectOptions());
+            connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
+            await connection.ConnectAsync();
+            using var stream = connection.CreateStream();
+            await stream.OpenAsync(42);
+            var data = System.Text.Encoding.UTF8.GetBytes("hello");
+            for (int i = 0; i < 100; i++)
+            {
+                await stream.WriteAsync(data);
+            }
+            await stream.CloseAsync();
+        }
+        // Memory which is freed by a finalizer is not a leak here, so collect first.
+        LiveNativeObjectsAssert.CollectGarbage();
+        Assert.True(LiveNativeObjects.MemoryBlocks <= baseline,
+            $"{LiveNativeObjects.MemoryBlocks - baseline} native memory blocks are still allocated");
+    }
+}

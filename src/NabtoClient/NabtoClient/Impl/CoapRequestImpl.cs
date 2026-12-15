@@ -40,6 +40,7 @@ public class CoapRequestImpl : Nabto.Edge.Client.ICoapRequest
         {
             throw new AllocationException("Could not allocate CoapRequest");
         }
+        LiveNativeObjects.HandleCreated();
         return new CoapRequestImpl(client, handle);
     }
 
@@ -122,6 +123,7 @@ public class CoapRequestImpl : Nabto.Edge.Client.ICoapRequest
         {
             Stop();
             NabtoClientNative.nabto_client_coap_free(_handle);
+            LiveNativeObjects.HandleFreed();
             _disposed = true;
         }
     }

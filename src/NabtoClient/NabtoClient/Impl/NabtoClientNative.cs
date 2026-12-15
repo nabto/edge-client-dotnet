@@ -323,8 +323,10 @@ internal unsafe class NabtoClientNative
     [DllImport(_dllName, CharSet = CharSet.Ansi, ExactSpelling = true)]
     internal static extern int nabto_client_mdns_resolver_init_listener(IntPtr client, IntPtr listener, [MarshalAs(UnmanagedType.LPUTF8Str)] string subType);
 
+    // The SDK writes the result pointer to mdnsResult when the future resolves, after this call has
+    // returned, so mdnsResult must point to memory which does not move: not a managed field.
     [DllImport(_dllName, CharSet = CharSet.Ansi, ExactSpelling = true)]
-    internal static extern void nabto_client_listener_new_mdns_result(IntPtr listener, IntPtr future, out IntPtr mdnsResult);
+    internal static extern void nabto_client_listener_new_mdns_result(IntPtr listener, IntPtr future, IntPtr mdnsResult);
 
     [DllImport(_dllName, CharSet = CharSet.Ansi, ExactSpelling = true)]
     internal static extern void nabto_client_mdns_result_free(IntPtr result);

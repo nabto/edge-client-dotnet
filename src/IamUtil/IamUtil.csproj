@@ -5,6 +5,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="IamUtil.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Dahomey.Cbor" Version="1.20.1" />
     <PackageReference Include="PeterO.Cbor" Version="4.5.2" />
   </ItemGroup>

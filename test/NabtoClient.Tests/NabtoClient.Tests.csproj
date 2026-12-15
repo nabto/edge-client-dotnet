@@ -26,6 +26,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\NabtoClient\NabtoClient.csproj" />
     <ProjectReference Include="..\..\src\IamUtil\IamUtil.csproj" />
+    <ProjectReference Include="..\NabtoClient.Isolated\NabtoClient.Isolated.csproj" />
   </ItemGroup>
 
 </Project>

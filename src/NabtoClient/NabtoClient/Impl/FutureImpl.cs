@@ -32,6 +32,7 @@ class FutureImpl : IDisposable, IAsyncDisposable
         {
             throw new AllocationException("Could not allocate Future");
         }
+        LiveNativeObjects.HandleCreated();
         return new FutureImpl(client, ptr);
     }
 
@@ -119,6 +120,7 @@ class FutureImpl : IDisposable, IAsyncDisposable
         if (!_disposed)
         {
             NabtoClientNative.nabto_client_future_free(_handle);
+            LiveNativeObjects.HandleFreed();
         }
         _disposed = true;
     }

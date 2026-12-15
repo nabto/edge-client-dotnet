@@ -18,6 +18,7 @@ public class TcpTunnelImpl : Nabto.Edge.Client.ITcpTunnel
         {
             throw new AllocationException("Could not allocate TcpTunnel");
         }
+        LiveNativeObjects.HandleCreated();
         return new TcpTunnelImpl(client, connection, ptr);
     }
 
@@ -126,6 +127,7 @@ public class TcpTunnelImpl : Nabto.Edge.Client.ITcpTunnel
         {
             Stop();
             NabtoClientNative.nabto_client_tcp_tunnel_free(_handle);
+            LiveNativeObjects.HandleFreed();
             _disposed = true;
         }
     }

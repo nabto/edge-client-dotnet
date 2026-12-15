@@ -1,0 +1,37 @@
+name: Known failing regression tests
+
+# Regression tests for code review findings which are not fixed yet ([KnownFailingFact]). They fail
+# until their fix lands, so they don't run on every push and show up as failing checks: run this
+# workflow by hand (Actions > Known failing regression tests > Run workflow), or locally with
+# NABTO_RUN_KNOWN_FAILING=1 dotnet test --filter "Category=Regression".
+#
+# Windows is included because the B2 allocator mismatch only matters there.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  known-failing:
+    name: Known failing regression tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    env:
+      NABTO_RUN_KNOWN_FAILING: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            7.0.x
+            10.0.x
+      - name: Build
+        run: dotnet build --configuration Release
+      - name: Test
+        run: dotnet test --configuration Release --no-build --verbosity normal --filter "Category=Regression"

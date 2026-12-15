@@ -27,12 +27,14 @@ internal class ReadOperationImpl
     internal ReadOperationImpl(int bufferSize)
     {
         Buffer = Marshal.AllocHGlobal(bufferSize);
+        LiveNativeObjects.MemoryAllocated();
         BufferLength = (UIntPtr)bufferSize;
     }
 
     ~ReadOperationImpl()
     {
         Marshal.FreeHGlobal(Buffer);
+        LiveNativeObjects.MemoryFreed();
     }
 }
 
@@ -59,6 +61,7 @@ internal class WriteOperationImpl
     {
         BufferLength = (UIntPtr)data.Length;
         Buffer = Marshal.AllocHGlobal(data.Length);
+        LiveNativeObjects.MemoryAllocated();
         for (int i = 0; i < data.Length; i++)
         {
             unsafe
@@ -87,6 +90,7 @@ public class StreamImpl : Nabto.Edge.Client.IStream
         {
             throw new AllocationException("Could not allocate Stream");
         }
+        LiveNativeObjects.HandleCreated();
         return new StreamImpl(client, connection, ptr);
     }
 
@@ -273,6 +277,7 @@ public class StreamImpl : Nabto.Edge.Client.IStream
         {
             Stop();
             NabtoClientNative.nabto_client_stream_free(_handle);
+            LiveNativeObjects.HandleFreed();
             _disposed = true;
         }
     }
