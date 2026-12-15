@@ -1,4 +1,5 @@
 namespace Nabto.Edge.Client.Impl;
+using Nabto.Edge.Client.Impl.Interop;
 
 internal class ListenerImpl
 {
@@ -33,7 +34,7 @@ internal class ListenerImpl
     internal static ListenerImpl Create(Nabto.Edge.Client.Impl.NabtoClientImpl client)
     {
         AssertClientIsAlive(client);
-        IntPtr ptr = NabtoClientNative.nabto_client_listener_new(client.GetHandle());
+        IntPtr ptr = NativeMethods.nabto_client_listener_new(client.GetHandle());
         if (ptr == IntPtr.Zero)
         {
             throw new AllocationException("Could not allocate Listener");
@@ -56,7 +57,7 @@ internal class ListenerImpl
         {
             if (!_disposed)
             {
-                NabtoClientNative.nabto_client_listener_stop(_handle);
+                NativeMethods.nabto_client_listener_stop(_handle);
             }
             else
             {
@@ -100,7 +101,7 @@ internal class ListenerImpl
             if (!_disposed)
             {
                 _disposed = true;
-                NabtoClientNative.nabto_client_listener_free(_handle);
+                NativeMethods.nabto_client_listener_free(_handle);
                 LiveNativeObjects.HandleFreed();
             }
         }

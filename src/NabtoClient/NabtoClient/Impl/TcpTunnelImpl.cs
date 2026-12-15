@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 
 namespace Nabto.Edge.Client.Impl;
+using Nabto.Edge.Client.Impl.Interop;
 
 /// <inheritdoc/>
 public class TcpTunnelImpl : Nabto.Edge.Client.ITcpTunnel
@@ -13,7 +14,7 @@ public class TcpTunnelImpl : Nabto.Edge.Client.ITcpTunnel
 
     internal static Nabto.Edge.Client.ITcpTunnel Create(Nabto.Edge.Client.Impl.NabtoClientImpl client, Nabto.Edge.Client.Impl.ConnectionImpl connection)
     {
-        IntPtr ptr = NabtoClientNative.nabto_client_tcp_tunnel_new(connection.GetHandle());
+        IntPtr ptr = NativeMethods.nabto_client_tcp_tunnel_new(connection.GetHandle());
         if (ptr == IntPtr.Zero)
         {
             throw new AllocationException("Could not allocate TcpTunnel");
@@ -46,11 +47,11 @@ public class TcpTunnelImpl : Nabto.Edge.Client.ITcpTunnel
 
         var future = FutureImpl.Create(_client);
 
-        NabtoClientNative.nabto_client_tcp_tunnel_open(GetHandle(), future.GetHandle(), service, localPort);
+        NativeMethods.nabto_client_tcp_tunnel_open(GetHandle(), future.GetHandle(), service, localPort);
 
         var ec = await future.WaitAsync();
 
-        if (ec == NabtoClientNative.NABTO_CLIENT_EC_OK_value())
+        if (ec == NabtoClientError.OK)
         {
             return;
         }
@@ -68,11 +69,11 @@ public class TcpTunnelImpl : Nabto.Edge.Client.ITcpTunnel
 
         var future = FutureImpl.Create(_client);
 
-        NabtoClientNative.nabto_client_tcp_tunnel_close(GetHandle(), future.GetHandle());
+        NativeMethods.nabto_client_tcp_tunnel_close(GetHandle(), future.GetHandle());
 
         var ec = await future.WaitAsync();
 
-        if (ec == NabtoClientNative.NABTO_CLIENT_EC_OK_value())
+        if (ec == NabtoClientError.OK)
         {
             return;
         }
@@ -86,8 +87,8 @@ public class TcpTunnelImpl : Nabto.Edge.Client.ITcpTunnel
     public ushort GetLocalPort()
     {
         ushort localPort = 0;
-        int ec = NabtoClientNative.nabto_client_tcp_tunnel_get_local_port(GetHandle(), out localPort);
-        if (ec != NabtoClientNative.NABTO_CLIENT_EC_OK_value())
+        int ec = NativeMethods.nabto_client_tcp_tunnel_get_local_port(GetHandle(), out localPort);
+        if (ec != NabtoClientError.OK)
         {
             throw NabtoExceptionFactory.Create(ec);
         }
@@ -97,7 +98,7 @@ public class TcpTunnelImpl : Nabto.Edge.Client.ITcpTunnel
     /// <inheritdoc/>
     public void Stop()
     {
-        NabtoClientNative.nabto_client_tcp_tunnel_stop(GetHandle());
+        NativeMethods.nabto_client_tcp_tunnel_stop(GetHandle());
     }
 
     /// <inheritdoc/>
@@ -126,7 +127,7 @@ public class TcpTunnelImpl : Nabto.Edge.Client.ITcpTunnel
         if (!_disposed)
         {
             Stop();
-            NabtoClientNative.nabto_client_tcp_tunnel_free(_handle);
+            NativeMethods.nabto_client_tcp_tunnel_free(_handle);
             LiveNativeObjects.HandleFreed();
             _disposed = true;
         }

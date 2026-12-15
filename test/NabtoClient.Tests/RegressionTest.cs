@@ -108,7 +108,7 @@ public class RegressionTest
         await IsolatedScenario.RunAsync("mdns-handler-throws", Array.Empty<string>());
     }
 
-    [KnownFailingFact("B7", "P1.7")]
+    [Fact]
     [Trait("Regression", "B7")]
     public async Task LoggerExceptionDoesNotEndTheProcess()
     {
@@ -141,7 +141,7 @@ public class RegressionTest
             "The Closed event was not delivered after a handler threw on Connected");
     }
 
-    [KnownFailingFact("B10", "P1.6")]
+    [Fact]
     [Trait("Regression", "B10")]
     public async Task EmptyCoapPayload()
     {
@@ -167,7 +167,7 @@ public class RegressionTest
         await IsolatedScenario.RunAsync("close-then-dispose", new[] { "30" }, TestDevices.GetCoapDevice().GetConnectOptions());
     }
 
-    [KnownFailingFact("B15", "P1.7")]
+    [Fact]
     [Trait("Regression", "B15")]
     public async Task LoggerOnlyReceivesEnabledLevels()
     {
@@ -232,7 +232,7 @@ public class LeakRegressionTest
         await LiveNativeObjectsAssert.HandlesFreedAsync(baseline);
     }
 
-    [KnownFailingFact("B9", "P1.4")]
+    [Fact]
     [Trait("Regression", "B9")]
     public async Task StreamWritesDoNotLeakNativeMemory()
     {

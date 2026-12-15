@@ -1,5 +1,7 @@
 namespace Nabto.Edge.Client.Impl;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using Nabto.Edge.Client.Impl.Interop;
 
 class FutureImpl : IDisposable, IAsyncDisposable
 {
@@ -27,7 +29,7 @@ class FutureImpl : IDisposable, IAsyncDisposable
     public static FutureImpl Create(Nabto.Edge.Client.Impl.NabtoClientImpl client)
     {
         AssertClientIsAlive(client);
-        IntPtr ptr = NabtoClientNative.nabto_client_future_new(client.GetHandle());
+        IntPtr ptr = NativeMethods.nabto_client_future_new(client.GetHandle());
         if (ptr == IntPtr.Zero)
         {
             throw new AllocationException("Could not allocate Future");
@@ -48,11 +50,20 @@ class FutureImpl : IDisposable, IAsyncDisposable
         return _handle;
     }
 
+    // Called by the SDK on its callback thread. An exception must not escape into native code.
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static void CallbackHandler(IntPtr ptr, int ec, IntPtr userData)
     {
-        GCHandle gch = GCHandle.FromIntPtr(userData);
-        FutureImpl? future = (FutureImpl?)gch.Target;
-        future?.HandleCallback(ec);
+        try
+        {
+            GCHandle gch = GCHandle.FromIntPtr(userData);
+            FutureImpl? future = (FutureImpl?)gch.Target;
+            future?.HandleCallback(ec);
+        }
+        catch (Exception e)
+        {
+            Environment.FailFast("Unexpected exception in the future callback", e);
+        }
     }
 
     private void HandleCallback(int ec)
@@ -60,20 +71,14 @@ class FutureImpl : IDisposable, IAsyncDisposable
         var waitTask = _waitTask;
         _waitTask = null;
         _gcHandle?.Free();
-        waitTask?.SetResult(ec);
+        waitTask?.TrySetResult(ec);
     }
 
-    public delegate void WaitCallbackHandler(int ec);
-
-
-    // Ensure that the FutureCallbackFunc delegate is not garbage collected.
-    private readonly NabtoClientNative.FutureCallbackFunc _callbackHandler = new NabtoClientNative.FutureCallbackFunc(CallbackHandler);
-
-    public Task<int> WaitAsync()
+    public unsafe Task<int> WaitAsync()
     {
         if (_waitTask != null)
         {
-            throw new Exception("Already waiting for a callback on the future.");
+            throw new InvalidOperationException("Already waiting for a callback on the future.");
         }
         AssertClientIsAlive();
         _waitTask = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -82,7 +87,7 @@ class FutureImpl : IDisposable, IAsyncDisposable
         GCHandle handle = GCHandle.Alloc(this);
         _gcHandle = handle;
 
-        int ec = NabtoClientNative.nabto_client_future_set_callback2(_handle, _callbackHandler, GCHandle.ToIntPtr(handle));
+        int ec = NativeMethods.nabto_client_future_set_callback2(_handle, &CallbackHandler, GCHandle.ToIntPtr(handle));
         if (ec != NabtoClientError.OK)
         {
             // The callback is never called, e.g. STOPPED if the client is stopped.
@@ -119,7 +124,7 @@ class FutureImpl : IDisposable, IAsyncDisposable
     {
         if (!_disposed)
         {
-            NabtoClientNative.nabto_client_future_free(_handle);
+            NativeMethods.nabto_client_future_free(_handle);
             LiveNativeObjects.HandleFreed();
         }
         _disposed = true;

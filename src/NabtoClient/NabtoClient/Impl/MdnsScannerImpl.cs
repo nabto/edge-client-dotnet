@@ -2,16 +2,17 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 
 namespace Nabto.Edge.Client.Impl;
+using Nabto.Edge.Client.Impl.Interop;
 
 internal class MdnsResultImpl : Nabto.Edge.Client.MdnsResult
 {
-    public static MdnsResultImpl Create(IntPtr result)
+    public static unsafe MdnsResultImpl Create(IntPtr result)
     {
-        string serviceInstanceName = NabtoClientNative.nabto_client_mdns_result_get_service_instance_name(result);
-        string productId = NabtoClientNative.nabto_client_mdns_result_get_product_id(result);
-        string deviceId = NabtoClientNative.nabto_client_mdns_result_get_device_id(result);
-        int action = NabtoClientNative.nabto_client_mdns_result_get_action(result);
-        string? txtItemsString = NabtoClientNative.nabto_client_mdns_result_get_txt_items(result);
+        string serviceInstanceName = Utf8.FromSdk(NativeMethods.nabto_client_mdns_result_get_service_instance_name(result));
+        string productId = Utf8.FromSdk(NativeMethods.nabto_client_mdns_result_get_product_id(result));
+        string deviceId = Utf8.FromSdk(NativeMethods.nabto_client_mdns_result_get_device_id(result));
+        int action = NativeMethods.nabto_client_mdns_result_get_action(result);
+        string? txtItemsString = Utf8.FromSdkOrNull(NativeMethods.nabto_client_mdns_result_get_txt_items(result));
         Dictionary<string, string>? txtItems = null;
         try
         {
@@ -70,7 +71,7 @@ internal class MdnsScannerImpl : Nabto.Edge.Client.IMdnsScanner
         {
             throw new ObjectDisposedException("MdnsScanner", "The MdnsScanner has been disposed.");
         }
-        int ec = NabtoClientNative.nabto_client_mdns_resolver_init_listener(_client.GetHandle(), _listener.GetHandle(), _subtype);
+        int ec = NativeMethods.nabto_client_mdns_resolver_init_listener(_client.GetHandle(), _listener.GetHandle(), _subtype);
         if (ec != 0)
         {
             throw NabtoExceptionFactory.Create(ec);
@@ -89,6 +90,12 @@ internal class MdnsScannerImpl : Nabto.Edge.Client.IMdnsScanner
         _listener.Stop();
     }
 
+    // An async method can't use pointers, so the call with the pointer to the slot is made here.
+    private static unsafe void RequestResult(IntPtr listener, IntPtr future, IntPtr resultSlot)
+    {
+        NativeMethods.nabto_client_listener_new_mdns_result(listener, future, (IntPtr*)resultSlot);
+    }
+
     private async void StartListen()
     {
         // The SDK writes each result pointer here after the call which asked for it has returned,
@@ -98,7 +105,7 @@ internal class MdnsScannerImpl : Nabto.Edge.Client.IMdnsScanner
 
         while (true)
         {
-            NabtoClientNative.nabto_client_listener_new_mdns_result(_listener.GetHandle(), _future.GetHandle(), resultSlot);
+            RequestResult(_listener.GetHandle(), _future.GetHandle(), resultSlot);
             var ec = await _future.WaitAsync();
 
             if (ec == 0)
@@ -107,7 +114,7 @@ internal class MdnsScannerImpl : Nabto.Edge.Client.IMdnsScanner
                 IntPtr mdnsResult = Marshal.ReadIntPtr(resultSlot);
                 MdnsResultImpl r = MdnsResultImpl.Create(mdnsResult);
                 Handlers?.Invoke(r);
-                NabtoClientNative.nabto_client_mdns_result_free(mdnsResult);
+                NativeMethods.nabto_client_mdns_result_free(mdnsResult);
                 LiveNativeObjects.HandleFreed();
             }
             else if (ec == NabtoClientError.STOPPED)
