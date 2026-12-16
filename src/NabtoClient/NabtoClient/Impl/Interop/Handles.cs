@@ -122,9 +122,36 @@ internal sealed class FutureHandle : NabtoHandle
 
 internal sealed class ListenerHandle : NabtoHandle
 {
+    private IntPtr _slot;
+
+    /// <summary>
+    /// Allocates the native memory the SDK writes the listener's values to. It is freed only after
+    /// the listener is: freeing the listener stops it on the SDK's io thread, which ends any
+    /// outstanding request, so the SDK can't write to the memory afterwards (B27). Freeing it earlier
+    /// is not safe even after the request's future reported STOPPED: when the client is being
+    /// stopped, the future can report STOPPED before the request has ended, and the SDK then
+    /// still delivers queued events into the memory.
+    /// </summary>
+    internal IntPtr AllocateSlot(int size)
+    {
+        if (_slot != IntPtr.Zero)
+        {
+            throw new InvalidOperationException("The listener already has a slot.");
+        }
+        _slot = Marshal.AllocHGlobal(size);
+        LiveNativeObjects.MemoryAllocated();
+        return _slot;
+    }
+
     protected override void Free(IntPtr h)
     {
         NativeMethods.nabto_client_listener_free(h);
         LiveNativeObjects.HandleFreed();
+        if (_slot != IntPtr.Zero)
+        {
+            Marshal.FreeHGlobal(_slot);
+            _slot = IntPtr.Zero;
+            LiveNativeObjects.MemoryFreed();
+        }
     }
 }

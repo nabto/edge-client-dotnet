@@ -1,4 +1,5 @@
 namespace Nabto.Edge.Client.Impl;
+using Microsoft.Extensions.Logging;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Nabto.Edge.Client.Impl.Interop;
@@ -87,8 +88,16 @@ class FutureImpl : IDisposable, IAsyncDisposable
         int ec = NativeMethods.nabto_client_future_set_callback2(_handle, &CallbackHandler, GCHandle.ToIntPtr(handle));
         if (ec != NabtoClientError.OK)
         {
-            // The callback is never called, e.g. STOPPED if the client is stopped.
-            HandleCallback(ec);
+            // No callback will come: STOPPED, because the client is stopped or being stopped. The
+            // operation may still be running in the SDK, though, and write to its output memory
+            // (B27). Wait for the SDK to resolve the future, so callers only free that memory
+            // afterwards; stopping the client resolves the futures of its operations. The wait is
+            // bounded, so an operation which is never resolved can't hang the caller.
+            var started = System.Diagnostics.Stopwatch.StartNew();
+            int resolved = NativeMethods.nabto_client_future_timed_wait(_handle, 10000);
+            _client.Logger?.LogDebug("set_callback2 returned {Error}; the future resolved with {Resolved} after {Milliseconds} ms",
+                NabtoClientError.GetErrorString(ec), NabtoClientError.GetErrorString(resolved), started.ElapsedMilliseconds);
+            HandleCallback(resolved == NabtoClientError.FUTURE_NOT_RESOLVED ? ec : resolved);
         }
 
         return task;

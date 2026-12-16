@@ -7,9 +7,10 @@ using Nabto.Edge.Client.Impl.Interop;
 /// A native SDK listener (mDNS results, connection events) read as an async sequence. It owns the
 /// listener, its future and the native slot which the SDK writes each value to.
 ///
-/// The next value is only requested when the consumer asks for it, so whenever the sequence ends
-/// (normally, by an exception, or because the consumer stops) no request is outstanding, and the
-/// slot can be freed without the SDK writing to it afterwards.
+/// The next value is only requested when the consumer asks for it. The slot belongs to the listener
+/// handle and is freed after the native listener, because a request can still be outstanding when the
+/// sequence ends: when the client is being stopped, the future reports STOPPED before the request
+/// has ended (B27).
 /// </summary>
 internal sealed class NativeListener<T>
 {
@@ -23,7 +24,7 @@ internal sealed class NativeListener<T>
     private readonly FutureImpl _future;
     private readonly Request _request;
     private readonly Read _read;
-    private readonly int _slotSize;
+    private readonly IntPtr _slot;
 
     internal NativeListener(NabtoClientImpl client, int slotSize, Request request, Read read)
     {
@@ -37,7 +38,8 @@ internal sealed class NativeListener<T>
             _listener.Dispose();
             throw;
         }
-        _slotSize = slotSize;
+        // Owned by the listener handle, which frees it after the native listener (B27).
+        _slot = _listener.Handle.AllocateSlot(slotSize);
         _request = request;
         _read = read;
     }
@@ -63,13 +65,11 @@ internal sealed class NativeListener<T>
     /// </summary>
     internal async IAsyncEnumerable<T> ReadAllAsync()
     {
-        IntPtr slot = Marshal.AllocHGlobal(_slotSize);
-        LiveNativeObjects.MemoryAllocated();
         try
         {
             while (true)
             {
-                _request(_listener.Handle, _future.Handle, slot);
+                _request(_listener.Handle, _future.Handle, _slot);
                 int ec = await _future.WaitAsync().ConfigureAwait(false);
                 if (ec == NabtoClientError.STOPPED)
                 {
@@ -79,13 +79,12 @@ internal sealed class NativeListener<T>
                 {
                     throw NabtoExceptionFactory.Create(ec);
                 }
-                yield return _read(slot);
+                yield return _read(_slot);
             }
         }
         finally
         {
-            Marshal.FreeHGlobal(slot);
-            LiveNativeObjects.MemoryFreed();
+            // The slot is freed with the listener, not here (B27).
             Dispose();
         }
     }

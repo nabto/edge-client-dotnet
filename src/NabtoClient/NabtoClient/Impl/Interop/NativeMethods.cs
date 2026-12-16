@@ -140,6 +140,10 @@ internal static unsafe partial class NativeMethods
     [LibraryImport(Library)]
     internal static partial void nabto_client_future_free(IntPtr future);
 
+    // Blocks until the future resolves or the time runs out (then FUTURE_NOT_RESOLVED).
+    [LibraryImport(Library)]
+    internal static partial int nabto_client_future_timed_wait(FutureHandle future, ulong milliseconds);
+
     [LibraryImport(Library)]
     internal static partial int nabto_client_future_set_callback2(FutureHandle future, delegate* unmanaged[Cdecl]<IntPtr, int, IntPtr, void> callback, IntPtr userData);
 
