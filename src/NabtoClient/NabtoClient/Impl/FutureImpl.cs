@@ -95,9 +95,16 @@ class FutureImpl : IDisposable, IAsyncDisposable
             // bounded, so an operation which is never resolved can't hang the caller.
             var started = System.Diagnostics.Stopwatch.StartNew();
             int resolved = NativeMethods.nabto_client_future_timed_wait(_handle, 10000);
-            _client.Logger?.LogDebug("set_callback2 returned {Error}; the future resolved with {Resolved} after {Milliseconds} ms",
-                NabtoClientError.GetErrorString(ec), NabtoClientError.GetErrorString(resolved), started.ElapsedMilliseconds);
             HandleCallback(resolved == NabtoClientError.FUTURE_NOT_RESOLVED ? ec : resolved);
+            // Only after the future is completed: a throwing logger must not skip that.
+            try
+            {
+                _client.Logger?.LogDebug("set_callback2 returned {Error}; the future resolved with {Resolved} after {Milliseconds} ms",
+                    NabtoClientError.GetErrorString(ec), NabtoClientError.GetErrorString(resolved), started.ElapsedMilliseconds);
+            }
+            catch
+            {
+            }
         }
 
         return task;

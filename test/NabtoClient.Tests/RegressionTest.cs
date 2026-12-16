@@ -207,6 +207,34 @@ public class RegressionTest
         Assert.Equal(0, logger.DisabledLevelCalls);
     }
 
+    [Fact]
+    [Trait("Regression", "B28")]
+    public async Task ThrowingLoggerDoesNotReplaceStopped()
+    {
+        // An operation on a stopped client logs at debug level when it ends; a throwing logger
+        // must not keep it from ending with STOPPED.
+        using var client = INabtoClient.Create();
+        client.SetLogger(new ThrowingLogger());
+        using var connection = client.CreateConnection();
+        connection.SetOptions(TestDevices.GetCoapDevice().GetConnectOptions());
+        connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
+        client.Stop();
+        var ex = await Assert.ThrowsAsync<NabtoException>(() => connection.ConnectAsync());
+        Assert.Equal(NabtoClientError.STOPPED, ex.ErrorCode);
+    }
+
+    private sealed class ThrowingLogger : ILogger
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            throw new InvalidOperationException("logger failure (expected by the test)");
+        }
+    }
+
     private sealed class RecordingLogger : ILogger
     {
         private readonly LogLevel _minimum;
