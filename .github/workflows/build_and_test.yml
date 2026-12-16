@@ -11,6 +11,8 @@ jobs:
   build:
     name: Test (${{ matrix.os }}, ${{ matrix.configuration }})
     runs-on: ${{ matrix.os }}
+    # A run takes a few minutes. A hung test held a macOS job for 6 hours once.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -31,14 +33,14 @@ jobs:
         run: dotnet restore
       - name: Build
         run: dotnet build --configuration ${{ matrix.configuration }} --no-restore
-      # The test steps run with --blame: when the test host crashes, the log names the test which was
-      # running, and the blame sequence file is in the test results.
+      # The test steps run with --blame: when the test host crashes or a test hangs (10 minutes), the
+      # log names the test which was running.
       # Fails when a remote test device is down, so that shows up as such and not as test failures.
       - name: Remote test devices are attached
         run: dotnet test --configuration ${{ matrix.configuration }} --no-build --filter "Category=Preflight"
       - name: Test
         if: runner.os != 'macOS'
-        run: dotnet test --configuration ${{ matrix.configuration }} --no-build --verbosity normal --blame --filter "Category!=Preflight"
+        run: dotnet test --configuration ${{ matrix.configuration }} --no-build --verbosity normal --blame --blame-hang-timeout 10m --filter "Category!=Preflight"
       # The IamUtil tests (and the mDNS tests) need local network traffic between the test and a device
       # started by the test. On the GitHub macOS runners (macOS 15 and later) Local Network privacy blocks
       # it for command-line processes: the device's mDNS multicast sends fail with EHOSTUNREACH ("No route
@@ -47,13 +49,14 @@ jobs:
       # tests are skipped there (investigated December 2026, plan task P0.7).
       - name: Test (macOS)
         if: runner.os == 'macOS'
-        run: dotnet test --configuration ${{ matrix.configuration }} --no-build --verbosity normal --blame --filter "Category!=Preflight&FullyQualifiedName!~Nabto.Edge.ClientIam.Tests"
+        run: dotnet test --configuration ${{ matrix.configuration }} --no-build --verbosity normal --blame --blame-hang-timeout 10m --filter "Category!=Preflight&FullyQualifiedName!~Nabto.Edge.ClientIam.Tests"
 
   # The whole suite with a tiny gen0 budget, so the garbage collector runs and moves objects all the
   # time. Native code holding on to the address of a managed object then fails here.
   gc-stress:
     name: Test with frequent garbage collections
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       DOTNET_GCgen0size: '0x10000'
     steps:
@@ -67,4 +70,4 @@ jobs:
       - name: Build
         run: dotnet build --configuration Release
       - name: Test
-        run: dotnet test --configuration Release --no-build --verbosity normal --blame --filter "Category!=Preflight"
+        run: dotnet test --configuration Release --no-build --verbosity normal --blame --blame-hang-timeout 10m --filter "Category!=Preflight"
