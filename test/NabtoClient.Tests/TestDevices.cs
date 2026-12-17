@@ -26,23 +26,11 @@ public class TestDevice
             DeviceId = DeviceId,
             ServerUrl = ServerUrl,
             ServerKey = ServerKey,
-            ServerConnectToken = ServerConnectToken
+            ServerConnectToken = ServerConnectToken,
+            Local = Local,
+            Remote = Remote,
+            Rendezvous = P2p,
         };
-        if ((Local != null))
-        {
-            co.Local = Local;
-        }
-
-        if ((Remote != null))
-        {
-            co.Remote = Remote;
-        }
-
-        if ((P2p != null))
-        {
-            co.Rendezvous = P2p;
-        }
-
         return co;
     }
 

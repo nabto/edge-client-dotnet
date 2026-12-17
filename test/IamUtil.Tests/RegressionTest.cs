@@ -85,7 +85,7 @@ public class LeakRegressionTest : LocalAllowAllIamFixture
 }
 
 /// <summary>A connection which records the CoAP requests made on it and answers them all with one response.</summary>
-internal sealed class FakeConnection : IConnection
+internal sealed class FakeConnection : INabtoConnection
 {
     private readonly FakeCoapResponse _response;
 
@@ -96,7 +96,10 @@ internal sealed class FakeConnection : IConnection
 
     public string? LastPath { get; private set; }
 
-    public IConnection.ConnectionEventHandler? ConnectionEventHandlers { get; set; }
+#pragma warning disable CS0067 // never raised
+    public event EventHandler<ConnectionEventArgs>? StateChanged;
+#pragma warning restore CS0067
+
 
     public Task<CoapResponse> CoapAsync(CoapMethod method, string path, ReadOnlyMemory<byte> payload = default,
         CoapContentFormat? contentFormat = null, CancellationToken cancellationToken = default)
@@ -105,20 +108,18 @@ internal sealed class FakeConnection : IConnection
         return Task.FromResult(_response.ToResponse());
     }
 
-    public IConnection.ConnectionType GetConnectionType() => throw new NotImplementedException();
-    public void SetOptions(string json) => throw new NotImplementedException();
-    public void SetOptions(ConnectionOptions options) => throw new NotImplementedException();
+    public ConnectionOptions Options => throw new NotImplementedException();
+    public void UpdateOptions(ConnectionOptions options) => throw new NotImplementedException();
+    public void UpdateOptions(string json) => throw new NotImplementedException();
     public string GetOptionsAsJson() => throw new NotImplementedException();
-    public ConnectionOptions GetOptions() => throw new NotImplementedException();
-    public string GetDeviceFingerprint() => throw new NotImplementedException();
-    public string GetClientFingerprint() => throw new NotImplementedException();
-    public Task ConnectAsync() => throw new NotImplementedException();
-    public Task CloseAsync() => throw new NotImplementedException();
-    public void Stop() => throw new NotImplementedException();
-    public Task PasswordAuthenticateAsync(string username, string password) => throw new NotImplementedException();
-    public NabtoErrorCode GetLocalChannelErrorCode() => throw new NotImplementedException();
-    public NabtoErrorCode GetRemoteChannelErrorCode() => throw new NotImplementedException();
-    public NabtoErrorCode GetDirectCandidatesChannelErrorCode() => throw new NotImplementedException();
+    public string DeviceFingerprint => throw new NotImplementedException();
+    public string ClientFingerprint => throw new NotImplementedException();
+    public ConnectionType Type => throw new NotImplementedException();
+    public ChannelErrors ChannelErrors => throw new NotImplementedException();
+    public IAsyncEnumerable<ConnectionEvent> ReadEventsAsync(CancellationToken cancellationToken = default) => throw new NotImplementedException();
+    public Task ConnectAsync(CancellationToken cancellationToken = default) => throw new NotImplementedException();
+    public Task PasswordAuthenticateAsync(string username, string password, CancellationToken cancellationToken = default) => throw new NotImplementedException();
+    public Task CloseAsync(CancellationToken cancellationToken = default) => throw new NotImplementedException();
     public IStream CreateStream() => throw new NotImplementedException();
     public ITcpTunnel CreateTcpTunnel() => throw new NotImplementedException();
     public void Dispose() { }

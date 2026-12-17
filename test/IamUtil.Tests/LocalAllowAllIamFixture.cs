@@ -9,7 +9,7 @@ public class LocalAllowAllIamFixture : IAsyncLifetime, IDisposable
 {
 
     protected Nabto.Edge.Client.INabtoClient _client;
-    protected Nabto.Edge.Client.IConnection _connection;
+    protected INabtoConnection _connection;
 
     protected Nabto.Edge.Client.Tests.TestDeviceRunner _testDevice = new TestDeviceRunner();
 
@@ -22,11 +22,11 @@ public class LocalAllowAllIamFixture : IAsyncLifetime, IDisposable
         _connection = CreateConnection();
     }
 
-    private Nabto.Edge.Client.IConnection CreateConnection()
+    private INabtoConnection CreateConnection()
     {
-        var connection = _client.CreateConnection();
-        connection.SetOptions(GetConnectionOptions());
-        connection.SetOptions(new ConnectionOptions { PrivateKey = _privateKey });
+        var connection = _client.CreateConnection(new ConnectionOptions());
+        connection.UpdateOptions(GetConnectionOptions());
+        connection.UpdateOptions(new ConnectionOptions { PrivateKey = _privateKey });
         return connection;
     }
 
@@ -69,7 +69,7 @@ public class LocalAllowAllIamFixture : IAsyncLifetime, IDisposable
     public async Task<string> CreateDefaultUser()
     {
         var username = TestUtil.UniqueUsername();
-        await IamUtil.CreateUserAsync(_connection, new IamUser { Username = username, Role = "Administrator", DisplayName = "displayname", Fingerprint = _connection.GetClientFingerprint() });
+        await IamUtil.CreateUserAsync(_connection, new IamUser { Username = username, Role = "Administrator", DisplayName = "displayname", Fingerprint = _connection.ClientFingerprint });
         return username;
     }
 }

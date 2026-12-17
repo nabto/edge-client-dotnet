@@ -44,13 +44,13 @@ static class Scenarios
 {
     private static readonly TimeSpan ResultTimeout = TimeSpan.FromSeconds(10);
 
-    private static async Task<IConnection> ConnectAsync(INabtoClient client)
+    private static async Task<INabtoConnection> ConnectAsync(INabtoClient client)
     {
-        var options = Environment.GetEnvironmentVariable("NABTO_TEST_OPTIONS")
+        var json = Environment.GetEnvironmentVariable("NABTO_TEST_OPTIONS")
             ?? throw new InvalidOperationException("NABTO_TEST_OPTIONS is not set");
-        var connection = client.CreateConnection();
-        connection.SetOptions(options);
-        connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
+        var options = System.Text.Json.JsonSerializer.Deserialize<ConnectionOptions>(json)
+            ?? throw new InvalidOperationException("NABTO_TEST_OPTIONS is null");
+        var connection = client.CreateConnection(options with { PrivateKey = client.CreatePrivateKey() });
         await connection.ConnectAsync();
         return connection;
     }
@@ -154,14 +154,13 @@ static class Scenarios
     public static void GetOptionsRepeated(int count)
     {
         using var client = NabtoClient.Create();
-        using var connection = client.CreateConnection();
-        connection.SetOptions(new ConnectionOptions { ProductId = "pr-12345678", DeviceId = "de-12345678" });
+        using var connection = client.CreateConnection(new ConnectionOptions { ProductId = "pr-12345678", DeviceId = "de-12345678" });
         for (int i = 0; i < count; i++)
         {
-            var json = connection.GetOptionsAsJson();
-            if (!json.Contains("pr-12345678"))
+            var options = connection.Options;
+            if (options.ProductId != "pr-12345678")
             {
-                throw new Exception($"call {i}: unexpected options {json}");
+                throw new Exception($"call {i}: unexpected options {options}");
             }
             // Allocate, so heap corruption from the previous call is likely to be noticed.
             _ = new byte[1024];

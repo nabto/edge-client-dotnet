@@ -19,9 +19,9 @@ public class TestDevicePreflightTest
     public async Task RemoteDeviceIsAttached(string name, TestDevice device)
     {
         using var client = NabtoClient.Create();
-        using var connection = client.CreateConnection();
-        connection.SetOptions(device.GetConnectOptions());
-        connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
+        using var connection = client.CreateConnection(new ConnectionOptions());
+        connection.UpdateOptions(device.GetConnectOptions());
+        connection.UpdateOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
         try
         {
             await connection.ConnectAsync();
@@ -30,7 +30,7 @@ public class TestDevicePreflightTest
         {
             throw new Xunit.Sdk.XunitException(
                 $"The {name} test device {device.ProductId}/{device.DeviceId} is not reachable: {e.Message} " +
-                $"(local: {e.Error}, remote channel: {connection.GetRemoteChannelErrorCode()})");
+                $"(local: {e.Error}, remote channel: {connection.ChannelErrors.Remote})");
         }
         await connection.CloseAsync();
     }

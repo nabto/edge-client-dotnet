@@ -115,11 +115,9 @@ class Program
 
             for (int i = 0; i < n; i++)
             {
-                using (var connection = client.CreateConnection())
+                var device = TestDevices.GetTcpTunnelDevice();
+                using (var connection = client.CreateConnection(device.GetConnectOptions() with { PrivateKey = client.CreatePrivateKey() }))
                 {
-                    var device = TestDevices.GetTcpTunnelDevice();
-                    connection.SetOptions(device.GetConnectOptions());
-                    connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
                     await connection.ConnectAsync();
 
                     // Int64 sum = 0;

@@ -49,7 +49,7 @@ internal class IamSettings
         return iamSettings;
     }
 
-    public static async Task<Nabto.Edge.ClientIam.IamSettings> GetIamSettingsAsync(Nabto.Edge.Client.IConnection connection)
+    public static async Task<Nabto.Edge.ClientIam.IamSettings> GetIamSettingsAsync(INabtoConnection connection)
     {
         var response = await connection.CoapAsync(CoapMethod.Get, "/iam/settings");
 
@@ -60,7 +60,7 @@ internal class IamSettings
         return s;
     }
 
-    public static async Task UpdateIamSettingsAsync(Nabto.Edge.Client.IConnection connection, string setting, CBORObject value)
+    public static async Task UpdateIamSettingsAsync(INabtoConnection connection, string setting, CBORObject value)
     {
 
 
@@ -68,17 +68,17 @@ internal class IamSettings
         IamExceptionImpl.HandleDefaultCoap(response);
     }
 
-    public static Task UpdateIamSettingsPasswordOpenPairingAsync(Nabto.Edge.Client.IConnection connection, bool enabled)
+    public static Task UpdateIamSettingsPasswordOpenPairingAsync(INabtoConnection connection, bool enabled)
     {
         return UpdateIamSettingsAsync(connection, "password-open-pairing", CBORObject.FromObject(enabled));
     }
 
-    public static Task UpdateIamSettingsPasswordInvitePairingAsync(Nabto.Edge.Client.IConnection connection, bool enabled)
+    public static Task UpdateIamSettingsPasswordInvitePairingAsync(INabtoConnection connection, bool enabled)
     {
         return UpdateIamSettingsAsync(connection, "password-invite-pairing", CBORObject.FromObject(enabled));
     }
 
-    public static Task UpdateIamSettingsLocalOpenPairingAsync(Nabto.Edge.Client.IConnection connection, bool enabled)
+    public static Task UpdateIamSettingsLocalOpenPairingAsync(INabtoConnection connection, bool enabled)
     {
         return UpdateIamSettingsAsync(connection, "local-open-pairing", CBORObject.FromObject(enabled));
     }

@@ -24,17 +24,59 @@ internal sealed class ConnectionEventsListenerImpl : IDisposable, IAsyncDisposab
         _connection = new WeakReference<ConnectionImpl>(connection);
         _client = client;
 
-        var listener = new NativeListener<int>(client, sizeof(int), RequestEvent, slot => Marshal.ReadInt32(slot));
-        int ec = NativeMethods.nabto_client_connection_events_init_listener(connection.Handle, listener.Handle);
-        if (ec != ErrorCodes.Ok)
+        NativeListener<int> listener;
+        try
+        {
+            listener = CreateListener(connection, client);
+        }
+        catch (NabtoException e)
         {
             // For example STOPPED when the client is stopped. The connection then gets no events.
-            listener.Dispose();
-            client.Logger?.LogWarning("Connection events are not available: {Error}", ErrorCodes.Name(ec));
+            client.Logger?.LogWarning("Connection events are not available: {Error}", e.Message);
             return;
         }
         _listener = listener;
         _ = Task.Run(() => ListenAsync(listener));
+    }
+
+    private static NativeListener<int> CreateListener(ConnectionImpl connection, NabtoClientImpl client)
+    {
+        var listener = new NativeListener<int>(client, sizeof(int), RequestEvent, slot => Marshal.ReadInt32(slot));
+        int ec = NativeMethods.nabto_client_connection_events_init_listener(connection.Handle, listener.Handle);
+        if (ec != ErrorCodes.Ok)
+        {
+            listener.Dispose();
+            throw NabtoExceptionFactory.Create(ec);
+        }
+        return listener;
+    }
+
+    /// <summary>
+    /// The events of a connection from now on, through a listener of its own. Unknown events are
+    /// skipped. The listener is created when the enumeration starts.
+    /// </summary>
+    internal static async IAsyncEnumerable<ConnectionEvent> ReadEventsAsync(ConnectionImpl connection, NabtoClientImpl client,
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        var listener = CreateListener(connection, client);
+        await foreach (int connectionEvent in listener.ReadAllAsync(cancellationToken).ConfigureAwait(false))
+        {
+            if (ToPublic(connectionEvent) is { } e)
+            {
+                yield return e;
+            }
+        }
+        // The connection must not be collected, and its finalizer stop it, while it is read.
+        GC.KeepAlive(connection);
+    }
+
+    private static ConnectionEvent? ToPublic(int connectionEvent)
+    {
+        if (connectionEvent == s_connected) return ConnectionEvent.Connected;
+        if (connectionEvent == s_closed) return ConnectionEvent.Closed;
+        if (connectionEvent == s_channelChanged) return ConnectionEvent.ChannelChanged;
+        if (connectionEvent == s_waitingForAttach) return ConnectionEvent.WaitingForAttach;
+        return null;
     }
 
     // The SDK writes the event to the slot when the future resolves.
@@ -67,24 +109,7 @@ internal sealed class ConnectionEventsListenerImpl : IDisposable, IAsyncDisposab
 
     private void Dispatch(ConnectionImpl connection, int connectionEvent)
     {
-        IConnection.ConnectionEvent e;
-        if (connectionEvent == s_connected)
-        {
-            e = IConnection.ConnectionEvent.Connected;
-        }
-        else if (connectionEvent == s_closed)
-        {
-            e = IConnection.ConnectionEvent.Closed;
-        }
-        else if (connectionEvent == s_channelChanged)
-        {
-            e = IConnection.ConnectionEvent.ChannelChanged;
-        }
-        else if (connectionEvent == s_waitingForAttach)
-        {
-            e = IConnection.ConnectionEvent.WaitingForAttach;
-        }
-        else
+        if (ToPublic(connectionEvent) is not { } e)
         {
             _client.Logger?.LogWarning("Ignoring unknown connection event {ConnectionEvent}", connectionEvent);
             return;

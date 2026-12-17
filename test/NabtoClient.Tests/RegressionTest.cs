@@ -13,11 +13,11 @@ public class RegressionTest
 {
     private const int Timeout = 120000;
 
-    private static async Task<IConnection> ConnectAsync(INabtoClient client, TestDevice device)
+    private static async Task<INabtoConnection> ConnectAsync(INabtoClient client, TestDevice device)
     {
-        var connection = client.CreateConnection();
-        connection.SetOptions(device.GetConnectOptions());
-        connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
+        var connection = client.CreateConnection(new ConnectionOptions());
+        connection.UpdateOptions(device.GetConnectOptions());
+        connection.UpdateOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
         await connection.ConnectAsync();
         return connection;
     }
@@ -126,17 +126,18 @@ public class RegressionTest
     public async Task ConnectionEventsContinueAfterHandlerThrows()
     {
         using var client = NabtoClient.Create();
-        using var connection = client.CreateConnection();
-        connection.SetOptions(TestDevices.GetCoapDevice().GetConnectOptions());
-        connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
+        using var connection = client.CreateConnection(new ConnectionOptions());
+        connection.UpdateOptions(TestDevices.GetCoapDevice().GetConnectOptions());
+        connection.UpdateOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
         var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        connection.ConnectionEventHandlers += e =>
+        connection.StateChanged += (_, args) =>
         {
-            if (e == IConnection.ConnectionEvent.Connected)
+            var e = args.Event;
+            if (e == ConnectionEvent.Connected)
             {
                 throw new InvalidOperationException("event handler failure (expected by the test)");
             }
-            if (e == IConnection.ConnectionEvent.Closed)
+            if (e == ConnectionEvent.Closed)
             {
                 closed.TrySetResult();
             }
@@ -177,7 +178,7 @@ public class RegressionTest
     {
         // A negative size reached the SDK as a huge unsigned buffer size, with a 1 byte buffer.
         using var client = NabtoClient.Create();
-        using var connection = client.CreateConnection();
+        using var connection = client.CreateConnection(new ConnectionOptions());
         using var stream = connection.CreateStream();
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => stream.ReadSomeAsync(-1));
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => stream.ReadAllAsync(-1));
@@ -209,9 +210,9 @@ public class RegressionTest
         // An operation on a stopped client logs at debug level when it ends; a throwing logger
         // must not keep it from ending with STOPPED.
         using var client = NabtoClient.Create(new NabtoClientOptions { LoggerFactory = new TestLoggerFactory(new ThrowingLogger()) });
-        using var connection = client.CreateConnection();
-        connection.SetOptions(TestDevices.GetCoapDevice().GetConnectOptions());
-        connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
+        using var connection = client.CreateConnection(new ConnectionOptions());
+        connection.UpdateOptions(TestDevices.GetCoapDevice().GetConnectOptions());
+        connection.UpdateOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
         client.Stop();
         var ex = await Assert.ThrowsAsync<NabtoException>(() => connection.ConnectAsync());
         Assert.Equal(NabtoErrorCode.Stopped, ex.Error);
@@ -223,8 +224,8 @@ public class RegressionTest
     {
         // INVALID_ARGUMENT became an ArgumentException without a message or the SDK error.
         using var client = NabtoClient.Create();
-        using var connection = client.CreateConnection();
-        var ex = Assert.Throws<ArgumentException>(() => connection.SetOptions("Invalid json"));
+        using var connection = client.CreateConnection(new ConnectionOptions());
+        var ex = Assert.Throws<ArgumentException>(() => connection.UpdateOptions(new ConnectionOptions { PrivateKey = "not a private key" }));
         Assert.False(string.IsNullOrWhiteSpace(ex.Message));
         var inner = Assert.IsType<NabtoException>(ex.InnerException);
         Assert.Equal(NabtoErrorCode.InvalidArgument, inner.Error);
@@ -294,9 +295,9 @@ public class LeakRegressionTest
         var baseline = LiveNativeObjects.Handles;
         using (var client = NabtoClient.Create())
         {
-            using var connection = client.CreateConnection();
-            connection.SetOptions(TestDevices.GetCoapDevice().GetConnectOptions());
-            connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
+            using var connection = client.CreateConnection(new ConnectionOptions());
+            connection.UpdateOptions(TestDevices.GetCoapDevice().GetConnectOptions());
+            connection.UpdateOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
             await connection.ConnectAsync();
             for (int i = 0; i < 3; i++)
             {
@@ -315,9 +316,9 @@ public class LeakRegressionTest
         var baseline = LiveNativeObjects.MemoryBlocks;
         using (var client = NabtoClient.Create())
         {
-            using var connection = client.CreateConnection();
-            connection.SetOptions(TestDevices.GetStreamDevice().GetConnectOptions());
-            connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
+            using var connection = client.CreateConnection(new ConnectionOptions());
+            connection.UpdateOptions(TestDevices.GetStreamDevice().GetConnectOptions());
+            connection.UpdateOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
             await connection.ConnectAsync();
             using var stream = connection.CreateStream();
             await stream.OpenAsync(42);

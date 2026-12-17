@@ -6,7 +6,7 @@ using Nabto.Edge.Client;
 internal class User
 {
 
-    public static async Task CreateUserAsync(Nabto.Edge.Client.IConnection connection, IamUser user)
+    public static async Task CreateUserAsync(INabtoConnection connection, IamUser user)
     {
         if (user.Username == null)
         {
@@ -54,7 +54,7 @@ internal class User
         }
     }
 
-    public static async Task CreateUserAsync(Nabto.Edge.Client.IConnection connection, string username)
+    public static async Task CreateUserAsync(INabtoConnection connection, string username)
     {
         var cbor = CBORObject.NewMap().Add("Username", username);
 
@@ -72,7 +72,7 @@ internal class User
 
     }
 
-    public static async Task DeleteUserAsync(Nabto.Edge.Client.IConnection connection, string username)
+    public static async Task DeleteUserAsync(INabtoConnection connection, string username)
     {
         var response = await connection.CoapAsync(CoapMethod.Delete, $"/iam/users/{username}");
 
@@ -167,13 +167,13 @@ internal class User
         return iamUser;
     }
 
-    public static async Task<IamUser> GetUserAsync(Nabto.Edge.Client.IConnection connection, string username)
+    public static async Task<IamUser> GetUserAsync(INabtoConnection connection, string username)
     {
         return await GetUserAsync(connection.CoapAsync(CoapMethod.Get, $"/iam/users/{username}"));
     }
 
 
-    public static async Task<IamUser> GetCurrentUserAsync(Nabto.Edge.Client.IConnection connection)
+    public static async Task<IamUser> GetCurrentUserAsync(INabtoConnection connection)
     {
         return await GetUserAsync(connection.CoapAsync(CoapMethod.Get, "/iam/me"));
     }
