@@ -11,7 +11,11 @@ namespace Nabto.Edge.Client;
 /// operation therefore stops the stream: the operation throws <see cref="OperationCanceledException"/>,
 /// and the other operations on the stream fail with <see cref="NabtoErrorCode.Stopped"/>.
 ///
-/// <see cref="IDisposable.Dispose"/> stops the stream at once and frees it.
+/// <see cref="IAsyncDisposable.DisposeAsync"/> closes the write direction gracefully, as
+/// <see cref="CloseAsync"/> does, and then frees the stream; if the close fails, e.g. because a write
+/// is in progress, it stops the stream instead. It never throws. <see cref="IDisposable.Dispose"/>
+/// stops the stream at once, failing pending operations with <see cref="NabtoErrorCode.Stopped"/>,
+/// and frees it.
 /// </summary>
 public interface INabtoStream : IDisposable, IAsyncDisposable
 {

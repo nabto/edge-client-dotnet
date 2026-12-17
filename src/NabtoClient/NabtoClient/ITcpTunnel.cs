@@ -8,7 +8,9 @@ namespace Nabto.Edge.Client;
 /// an SSH tunnel. Existing TCP clients, e.g. an HTTP client or an RTSP player, can then reach the
 /// device's service through the local port.
 ///
-/// <see cref="IDisposable.Dispose"/> stops the tunnel at once and frees it.
+/// <see cref="IAsyncDisposable.DisposeAsync"/> closes the tunnel gracefully, as
+/// <see cref="CloseAsync"/> does, and then frees it; if the close fails, it stops the tunnel instead.
+/// It never throws. <see cref="IDisposable.Dispose"/> stops the tunnel at once and frees it.
 /// </summary>
 public interface ITcpTunnel : IDisposable, IAsyncDisposable
 {
