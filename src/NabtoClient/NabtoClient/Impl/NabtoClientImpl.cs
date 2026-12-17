@@ -99,9 +99,10 @@ internal sealed class NabtoClientImpl : Nabto.Edge.Client.INabtoClient
     }
 
     /// <inheritdoc/>
-    public Nabto.Edge.Client.IMdnsScanner CreateMdnsScanner(string subtype = "")
+    public IAsyncEnumerable<MdnsResult> ScanMdnsAsync(string subtype = "", CancellationToken cancellationToken = default)
     {
-        return Nabto.Edge.Client.Impl.MdnsScannerImpl.Create(this, subtype);
+        ArgumentNullException.ThrowIfNull(subtype);
+        return MdnsScan.ScanAsync(this, subtype, cancellationToken);
     }
 
     /*

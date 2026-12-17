@@ -50,19 +50,20 @@ public interface INabtoClient : IDisposable, IAsyncDisposable
     /// <exception cref="AllocationException">The SDK could not create the connection.</exception>
     public INabtoConnection CreateConnection(ConnectionOptions options);
 
-    /**
-     * <summary>
-     * Create an mDNS scanner to discover local devices. Returned object must be kept alive while in use.
-     * </summary>
-     * <param name="subtype"> the mDNS subtype to scan for: If the empty string, the mDNS subtype
-     * `_nabto._udp.local` is located; if subtype is specified, `[subtype]._sub._nabto._udp.local` is located.</param>
-     *     
-     * <exception cref="AllocationException"> if the underlying SDK fails allocating resources needed.</exception>
-     * <returns>
-     *     The MdnsScanner
-     * </returns>
-     */
-    public IMdnsScanner CreateMdnsScanner(string subtype = "");
+    /// <summary>
+    /// Scan for devices on the local network with mDNS. The scan starts when the enumeration starts
+    /// and runs until the enumeration is stopped, e.g. by leaving the <c>await foreach</c>, or the token
+    /// is cancelled. Each enumeration is a scan of its own. Results already cached by the SDK come first.
+    /// </summary>
+    /// <param name="subtype">The mDNS subtype to scan for. If empty, <c>_nabto._udp.local</c> is
+    /// scanned; otherwise <c>[subtype]._sub._nabto._udp.local</c>.</param>
+    /// <param name="cancellationToken">Stops the scan. The enumeration then throws
+    /// <see cref="OperationCanceledException"/>.</param>
+    /// <returns>The results, as they arrive.</returns>
+    /// <exception cref="NabtoException">The scan could not start, e.g. with <see cref="NabtoErrorCode.Stopped"/>.
+    /// If the client is stopped during the scan, the enumeration ends.</exception>
+    /// <exception cref="AllocationException">The SDK could not create the scan.</exception>
+    public IAsyncEnumerable<MdnsResult> ScanMdnsAsync(string subtype = "", CancellationToken cancellationToken = default);
 
     /**
      * <summary>

@@ -3,34 +3,28 @@ using Microsoft.Extensions.Logging;
 
 class Program
 {
-    private static readonly AutoResetEvent _closing = new AutoResetEvent(false);
-
-    static void HandleMdnsResult(MdnsResult r)
+    public static async Task Main()
     {
-        var action = r.Action;
-        Console.WriteLine("Mdns Result. Action: " + r.Action + ", ServiceInstanceName " + r.ServiceInstanceName + ", ProductId: " + r.ProductId + ", DeviceId: " + r.DeviceId);
-    }
-
-
-    protected static void ctrlCHandler(object? sender, ConsoleCancelEventArgs args)
-    {
-        _closing.Set();
-    }
-
-    public static void Main()
-    {
-
         using var loggerFactory = LoggerFactory.Create(builder => builder.AddConsole());
-        var client = NabtoClient.Create(new NabtoClientOptions { LoggerFactory = loggerFactory });
+        using var client = NabtoClient.Create(new NabtoClientOptions { LoggerFactory = loggerFactory });
 
-        var mdnsScanner = client.CreateMdnsScanner();
-        mdnsScanner.Handlers += HandleMdnsResult;
-
-        mdnsScanner.Start();
-
+        using var cts = new CancellationTokenSource();
+        Console.CancelKeyPress += (_, args) =>
+        {
+            args.Cancel = true;
+            cts.Cancel();
+        };
         Console.WriteLine("Press CTRL-C to exit.");
-        Console.CancelKeyPress += new ConsoleCancelEventHandler(ctrlCHandler);
-        _closing.WaitOne();
-    }
 
-};
+        try
+        {
+            await foreach (var r in client.ScanMdnsAsync(cancellationToken: cts.Token))
+            {
+                Console.WriteLine("Mdns Result. Action: " + r.Action + ", ServiceInstanceName " + r.ServiceInstanceName + ", ProductId: " + r.ProductId + ", DeviceId: " + r.DeviceId);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+}

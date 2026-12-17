@@ -20,11 +20,11 @@ class Scanner
 
     void ResultHandler(MdnsResult mdnsResult)
     {
-        if (mdnsResult.Action == MdnsResult.MdnsAction.ADD || mdnsResult.Action == MdnsResult.MdnsAction.UPDATE)
+        if (mdnsResult.Action == MdnsAction.Add || mdnsResult.Action == MdnsAction.Update)
         {
             _devices[mdnsResult.ServiceInstanceName] = mdnsResult;
         }
-        else if (mdnsResult.Action == MdnsResult.MdnsAction.REMOVE)
+        else if (mdnsResult.Action == MdnsAction.Remove)
         {
             _devices.Remove(mdnsResult.ServiceInstanceName);
         }
@@ -33,22 +33,26 @@ class Scanner
 
     public async Task<List<FoundDevice>> GetDevices(INabtoClient client, int timeout)
     {
-        using (var scanner = client.CreateMdnsScanner())
+        using var cts = new CancellationTokenSource(timeout);
+        try
         {
-            scanner.Handlers += ResultHandler;
-            scanner.Start();
-            await Task.Delay(timeout);
-            List<FoundDevice> devices = new List<FoundDevice>();
-            foreach (var d in _devices.Values)
+            await foreach (var result in client.ScanMdnsAsync(cancellationToken: cts.Token))
             {
-                if (d.DeviceId != null)
-                {
-                    devices.Add(new FoundDevice { DeviceId = d.DeviceId });
-                }
+                ResultHandler(result);
             }
-            return devices;
         }
-
+        catch (OperationCanceledException)
+        {
+        }
+        List<FoundDevice> devices = new List<FoundDevice>();
+        foreach (var d in _devices.Values)
+        {
+            if (d.DeviceId != null)
+            {
+                devices.Add(new FoundDevice { DeviceId = d.DeviceId });
+            }
+        }
+        return devices;
     }
 }
 
