@@ -264,10 +264,15 @@ public interface INabtoConnection : IDisposable, IAsyncDisposable
     public Task<CoapResponse> CoapAsync(CoapMethod method, string path, ReadOnlyMemory<byte> payload = default,
         CoapContentFormat? contentFormat = null, CancellationToken cancellationToken = default);
 
-    /// <summary>Create a stream.</summary>
+    /// <summary>Open a stream to a stream port of the device.</summary>
+    /// <param name="port">The stream port; the device's application decides which ports it listens on.</param>
+    /// <param name="cancellationToken">Stops opening the stream. The call then throws
+    /// <see cref="OperationCanceledException"/>.</param>
+    /// <returns>The open stream.</returns>
+    /// <exception cref="NabtoException">The stream could not be opened, e.g. with
+    /// <see cref="NabtoErrorCode.NotConnected"/> or <see cref="NabtoErrorCode.Stopped"/>.</exception>
     /// <exception cref="AllocationException">The SDK could not create the stream.</exception>
-    /// <returns>The stream.</returns>
-    public IStream CreateStream();
+    public Task<INabtoStream> OpenStreamAsync(uint port, CancellationToken cancellationToken = default);
 
     /// <summary>Create a TCP tunnel.</summary>
     /// <exception cref="AllocationException">The SDK could not create the tunnel.</exception>

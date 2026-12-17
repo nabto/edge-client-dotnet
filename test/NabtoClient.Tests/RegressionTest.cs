@@ -173,18 +173,6 @@ public class RegressionTest
     }
 
     [Fact]
-    [Trait("Regression", "B26")]
-    public async Task NegativeReadSizeIsRejected()
-    {
-        // A negative size reached the SDK as a huge unsigned buffer size, with a 1 byte buffer.
-        using var client = NabtoClient.Create();
-        using var connection = client.CreateConnection(new ConnectionOptions());
-        using var stream = connection.CreateStream();
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => stream.ReadSomeAsync(-1));
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => stream.ReadAllAsync(-1));
-    }
-
-    [Fact]
     [Trait("Regression", "B25")]
     public async Task WriteBufferSurvivesCollections()
     {
@@ -320,8 +308,7 @@ public class LeakRegressionTest
             connection.UpdateOptions(TestDevices.GetStreamDevice().GetConnectOptions());
             connection.UpdateOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
             await connection.ConnectAsync();
-            using var stream = connection.CreateStream();
-            await stream.OpenAsync(42);
+            using var stream = await connection.OpenStreamAsync(42);
             var data = System.Text.Encoding.UTF8.GetBytes("hello");
             for (int i = 0; i < 100; i++)
             {
@@ -332,5 +319,31 @@ public class LeakRegressionTest
         // Memory which is freed by a finalizer is not a leak here. The connection's event listener
         // frees its slot a moment after the connection is disposed, so wait for that.
         await LiveNativeObjectsAssert.MemoryFreedAsync(baseline);
+    }
+
+    [Fact]
+    public async Task StreamDisposedDuringAReadIsFreed()
+    {
+        // The SDK writes the length of the aborted read after the stream is freed, so the stream's
+        // read length slot must outlive the read, and still be freed afterwards.
+        LiveNativeObjectsAssert.CollectGarbage();
+        var handles = LiveNativeObjects.Handles;
+        var memory = LiveNativeObjects.MemoryBlocks;
+        using (var client = NabtoClient.Create())
+        {
+            using var connection = client.CreateConnection(TestDevices.GetStreamDevice().GetConnectOptions() with { PrivateKey = client.CreatePrivateKey() });
+            await connection.ConnectAsync();
+            for (int i = 0; i < 10; i++)
+            {
+                var stream = await connection.OpenStreamAsync(42);
+                var read = stream.ReadAsync(new byte[42]).AsTask();
+                stream.Dispose();
+                var ex = await Assert.ThrowsAsync<NabtoException>(() => read);
+                Assert.Equal(NabtoErrorCode.Stopped, ex.Error);
+            }
+            await connection.CloseAsync();
+        }
+        await LiveNativeObjectsAssert.HandlesFreedAsync(handles);
+        await LiveNativeObjectsAssert.MemoryFreedAsync(memory);
     }
 }

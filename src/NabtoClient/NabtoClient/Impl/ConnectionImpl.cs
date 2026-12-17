@@ -193,9 +193,9 @@ internal sealed class ConnectionImpl : INabtoConnection
     }
 
     /// <inheritdoc />
-    public IStream CreateStream()
+    public Task<INabtoStream> OpenStreamAsync(uint port, CancellationToken cancellationToken = default)
     {
-        return StreamImpl.Create(_client, this);
+        return StreamImpl.OpenAsync(_client, this, port, cancellationToken);
     }
 
     /// <inheritdoc />

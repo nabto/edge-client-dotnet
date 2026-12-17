@@ -216,14 +216,13 @@ static class Scenarios
     {
         using var client = NabtoClient.Create();
         using var connection = await ConnectAsync(client);
-        using var stream = connection.CreateStream();
-        await stream.OpenAsync(42);
+        using var stream = await connection.OpenStreamAsync(42);
         var random = new Random(42);
         for (int round = 0; round < rounds; round++)
         {
             var data = new byte[size];
             random.NextBytes(data);
-            var write = stream.WriteAsync(data);
+            var write = stream.WriteAsync(data).AsTask();
             while (!write.IsCompleted)
             {
                 GC.Collect();
@@ -237,7 +236,8 @@ static class Scenarios
                 }
             }
             await write;
-            var echo = await stream.ReadAllAsync(size);
+            var echo = new byte[size];
+            await stream.ReadExactlyAsync(echo);
             if (!echo.AsSpan().SequenceEqual(data))
             {
                 int first = 0;
@@ -252,17 +252,26 @@ static class Scenarios
     {
         var client = NabtoClient.Create();
         var connection = await ConnectAsync(client);
-        var stream = connection.CreateStream();
         var tunnel = connection.CreateTcpTunnel();
-        // A request in flight when the client is freed.
+        // A request and a stream open in flight when the client is freed.
         var request = connection.CoapAsync(CoapMethod.Get, "/hello-world");
+        var stream = connection.OpenStreamAsync(42);
         client.Dispose();
-        stream.Dispose();
         tunnel.Dispose();
         connection.Dispose();
         try
         {
             await request;
+        }
+        catch (NabtoException)
+        {
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+        try
+        {
+            (await stream).Dispose();
         }
         catch (NabtoException)
         {
@@ -284,7 +293,7 @@ static class Scenarios
     {
         var client = NabtoClient.Create();
         var connection = await ConnectAsync(client);
-        connection.CreateStream();
+        _ = connection.OpenStreamAsync(42).ContinueWith(t => t.Exception, TaskScheduler.Default);
         connection.CreateTcpTunnel();
         _ = connection.CoapAsync(CoapMethod.Get, "/hello-world").ContinueWith(t => t.Exception, TaskScheduler.Default);
     }

@@ -55,19 +55,17 @@ public class ClientStopTest
     public async Task StreamOpenAfterStop()
     {
         var (client, connection) = await ConnectAsync(TestDevices.GetStreamDevice());
-        var stream = connection.CreateStream();
         client.Stop();
-        await AssertStoppedAsync(() => stream.OpenAsync(42));
+        await AssertStoppedAsync(() => connection.OpenStreamAsync(42));
     }
 
     [Fact(Timeout = Timeout)]
     public async Task StreamWriteAfterStop()
     {
         var (client, connection) = await ConnectAsync(TestDevices.GetStreamDevice());
-        var stream = connection.CreateStream();
-        await stream.OpenAsync(42);
+        var stream = await connection.OpenStreamAsync(42);
         client.Stop();
-        await AssertStoppedAsync(() => stream.WriteAsync(System.Text.Encoding.UTF8.GetBytes("hello")));
+        await AssertStoppedAsync(() => stream.WriteAsync(System.Text.Encoding.UTF8.GetBytes("hello")).AsTask());
     }
 
     [Fact(Timeout = Timeout)]
@@ -98,10 +96,9 @@ public class ClientStopTest
     public async Task PendingStreamReadIsStopped()
     {
         var (client, connection) = await ConnectAsync(TestDevices.GetStreamDevice());
-        var stream = connection.CreateStream();
-        await stream.OpenAsync(42);
+        var stream = await connection.OpenStreamAsync(42);
         // Nothing is written, so the read stays pending.
-        var readTask = stream.ReadSomeAsync(42);
+        var readTask = stream.ReadAsync(new byte[42]).AsTask();
         await Task.Delay(200);
         Assert.False(readTask.IsCompleted);
         client.Stop();
@@ -127,8 +124,7 @@ public class ClientStopTest
     public async Task SynchronousCallsAfterStop()
     {
         var (client, connection) = await ConnectAsync(TestDevices.GetStreamDevice());
-        var stream = connection.CreateStream();
-        await stream.OpenAsync(42);
+        var stream = await connection.OpenStreamAsync(42);
         var scanner = client.CreateMdnsScanner();
         client.Stop();
         // Run on another thread, so a call blocking forever fails the test with the timeout.
