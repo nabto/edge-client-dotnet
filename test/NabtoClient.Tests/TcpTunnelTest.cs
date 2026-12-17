@@ -83,7 +83,9 @@ public class TcpTunnelTest
             ushort port = (ushort)((IPEndPoint)server.LocalEndpoint).Port;
             await using var connection = await CreateTcpTunnelDeviceConnectionAsync();
             var ex = await Assert.ThrowsAsync<NabtoException>(() => connection.OpenTcpTunnelAsync("http", port));
-            Assert.Equal(NabtoErrorCode.PortInUse, ex.Error);
+            // On Windows, .NET binds the listener with SO_EXCLUSIVEADDRUSE, so the SDK's bind fails
+            // with WSAEACCES instead of WSAEADDRINUSE, which the SDK reports as PrivilegedPort.
+            Assert.Equal(OperatingSystem.IsWindows() ? NabtoErrorCode.PrivilegedPort : NabtoErrorCode.PortInUse, ex.Error);
         }
         finally
         {
