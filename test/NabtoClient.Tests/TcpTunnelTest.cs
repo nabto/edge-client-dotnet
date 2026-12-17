@@ -110,8 +110,30 @@ public class TcpTunnelTest
         await using var connection = await CreateTcpTunnelDeviceConnectionAsync();
         var tunnel = await connection.OpenTcpTunnelAsync("http");
         tunnel.Dispose();
-        using var socket = new TcpClient();
-        await Assert.ThrowsAsync<SocketException>(() => socket.ConnectAsync(IPAddress.Loopback, tunnel.LocalPort));
+        await AssertStopsListeningAsync(tunnel.LocalPort);
+    }
+
+    /// <summary>
+    /// The SDK closes the listening socket on its io thread, so a connect right after the tunnel is
+    /// freed can still succeed; wait for the port to refuse connections.
+    /// </summary>
+    internal static async Task AssertStopsListeningAsync(ushort port)
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
+        while (true)
+        {
+            using var socket = new TcpClient();
+            try
+            {
+                await socket.ConnectAsync(IPAddress.Loopback, port);
+            }
+            catch (SocketException)
+            {
+                return;
+            }
+            Assert.True(DateTime.UtcNow < deadline, $"Port {port} still accepts connections after the tunnel was freed");
+            await Task.Delay(50);
+        }
     }
 
     [Fact]

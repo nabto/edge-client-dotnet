@@ -148,7 +148,16 @@ public enum ConnectionType
 /// <param name="DirectCandidates">The channel to direct candidates.</param>
 public sealed record ChannelErrors(NabtoErrorCode Local, NabtoErrorCode Remote, NabtoErrorCode DirectCandidates);
 
-/// <summary>A connection to a Nabto Edge device. Create it with <see cref="INabtoClient.CreateConnection"/>.</summary>
+/// <summary>
+/// A connection to a Nabto Edge device. Create it with <see cref="INabtoClient.CreateConnection"/>.
+///
+/// <see cref="IAsyncDisposable.DisposeAsync"/> closes a connected connection gracefully, as
+/// <see cref="CloseAsync"/> does, telling the device, and then frees it; if the connection is not
+/// connected, or the close fails, it stops the connection instead. It never throws.
+/// <see cref="IDisposable.Dispose"/> stops the connection at once, failing pending operations with
+/// <see cref="NabtoErrorCode.Stopped"/>, and frees it. Streams and tunnels of the connection end
+/// with it.
+/// </summary>
 public interface INabtoConnection : IDisposable, IAsyncDisposable
 {
     /// <summary>

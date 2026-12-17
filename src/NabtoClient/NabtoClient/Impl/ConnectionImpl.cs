@@ -259,8 +259,11 @@ internal sealed class ConnectionImpl : INabtoConnection
     /// <inheritdoc/>
     public ValueTask DisposeAsync()
     {
-        Dispose();
-        return ValueTask.CompletedTask;
+        if (_disposed)
+        {
+            return ValueTask.CompletedTask;
+        }
+        return Teardown.CloseThenDisposeAsync(_client, "connection", () => CloseAsync(), this);
     }
 
 }
