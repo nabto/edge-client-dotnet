@@ -1,21 +1,47 @@
-using System.Runtime.InteropServices;
-
 namespace Nabto.Edge.Client.Impl;
 using Nabto.Edge.Client.Impl.Interop;
 
 /// <inheritdoc/>
-internal sealed class TcpTunnelImpl : Nabto.Edge.Client.ITcpTunnel
+internal sealed class TcpTunnelImpl : ITcpTunnel
 {
-
     private readonly TcpTunnelHandle _handle;
-    private Nabto.Edge.Client.Impl.NabtoClientImpl _client;
-    private Nabto.Edge.Client.Impl.ConnectionImpl _connection;
+    private readonly NabtoClientImpl _client;
+    // Keeps the connection from being finalized, and stopped, while the tunnel is in use.
+    private readonly ConnectionImpl _connection;
     private bool _disposed;
 
-    internal static Nabto.Edge.Client.ITcpTunnel Create(Nabto.Edge.Client.Impl.NabtoClientImpl client, Nabto.Edge.Client.Impl.ConnectionImpl connection)
+    /// <inheritdoc/>
+    public ushort LocalPort { get; private set; }
+
+    internal static async Task<ITcpTunnel> OpenAsync(NabtoClientImpl client, ConnectionImpl connection, string service, ushort localPort, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(service);
+        cancellationToken.ThrowIfCancellationRequested();
         var handle = NabtoHandle.Wrap<TcpTunnelHandle>(NativeMethods.nabto_client_tcp_tunnel_new(connection.Handle), "TcpTunnel");
-        return new TcpTunnelImpl(client, connection, handle);
+        var tunnel = new TcpTunnelImpl(client, connection, handle);
+        try
+        {
+            await NativeAsync.RunAsync(client, future => NativeMethods.nabto_client_tcp_tunnel_open(handle, future, service, localPort), tunnel.Stop, cancellationToken).ConfigureAwait(false);
+            int ec = NativeMethods.nabto_client_tcp_tunnel_get_local_port(handle, out ushort boundPort);
+            if (ec != ErrorCodes.Ok)
+            {
+                throw NabtoExceptionFactory.Create(ec);
+            }
+            tunnel.LocalPort = boundPort;
+        }
+        catch
+        {
+            tunnel.Dispose();
+            throw;
+        }
+        return tunnel;
+    }
+
+    private TcpTunnelImpl(NabtoClientImpl client, ConnectionImpl connection, TcpTunnelHandle handle)
+    {
+        _client = client;
+        _connection = connection;
+        _handle = handle;
     }
 
     private TcpTunnelHandle Handle
@@ -30,61 +56,24 @@ internal sealed class TcpTunnelImpl : Nabto.Edge.Client.ITcpTunnel
         }
     }
 
-    private TcpTunnelImpl(Nabto.Edge.Client.Impl.NabtoClientImpl client, Nabto.Edge.Client.Impl.ConnectionImpl connection, TcpTunnelHandle handle)
-    {
-        _client = client;
-        _connection = connection;
-        _handle = handle;
-    }
-
-    /// <inheritdoc/>
-    public async Task OpenAsync(string service, ushort localPort)
-    {
-        await NativeAsync.RunAsync(_client, future => NativeMethods.nabto_client_tcp_tunnel_open(Handle, future, service, localPort));
-    }
-
-    /// <inheritdoc/>
-    public async Task CloseAsync()
-    {
-        await NativeAsync.RunAsync(_client, future => NativeMethods.nabto_client_tcp_tunnel_close(Handle, future));
-    }
-
-    /// <inheritdoc/>
-    public ushort GetLocalPort()
-    {
-        ushort localPort = 0;
-        int ec = NativeMethods.nabto_client_tcp_tunnel_get_local_port(Handle, out localPort);
-        if (ec != ErrorCodes.Ok)
-        {
-            throw NabtoExceptionFactory.Create(ec);
-        }
-        return localPort;
-    }
-
-    /// <inheritdoc/>
-    public void Stop()
+    // The SDK stops a pending open or close only by stopping the tunnel.
+    private void Stop()
     {
         NativeMethods.nabto_client_tcp_tunnel_stop(Handle);
     }
 
     /// <inheritdoc/>
-    public void Dispose()
+    public Task CloseAsync(CancellationToken cancellationToken = default)
     {
-        Dispose(true);
-    }
-
-    /// <inheritdoc/>
-    public ValueTask DisposeAsync()
-    {
-        Dispose(true);
-        return ValueTask.CompletedTask;
+        var handle = Handle;
+        return NativeAsync.RunAsync(_client, future => NativeMethods.nabto_client_tcp_tunnel_close(handle, future), Stop, cancellationToken);
     }
 
     /// <summary>
     /// Stops and frees the tunnel. Safe to call more than once and from several threads at once:
     /// calls running on other threads keep the native object alive until they return.
     /// </summary>
-    private void Dispose(bool disposing)
+    public void Dispose()
     {
         if (_disposed)
         {
@@ -100,5 +89,12 @@ internal sealed class TcpTunnelImpl : Nabto.Edge.Client.ITcpTunnel
             // Disposed on another thread at the same time.
         }
         _handle.Dispose();
+    }
+
+    /// <inheritdoc/>
+    public ValueTask DisposeAsync()
+    {
+        Dispose();
+        return ValueTask.CompletedTask;
     }
 }

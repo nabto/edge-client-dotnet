@@ -72,9 +72,8 @@ public class ClientStopTest
     public async Task TcpTunnelOpenAfterStop()
     {
         var (client, connection) = await ConnectAsync(TestDevices.GetTcpTunnelDevice());
-        var tunnel = connection.CreateTcpTunnel();
         client.Stop();
-        await AssertStoppedAsync(() => tunnel.OpenAsync("http", 0));
+        await AssertStoppedAsync(() => connection.OpenTcpTunnelAsync("http"));
     }
 
     [Fact(Timeout = Timeout)]

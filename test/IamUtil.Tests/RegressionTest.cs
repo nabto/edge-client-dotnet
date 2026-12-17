@@ -121,7 +121,7 @@ internal sealed class FakeConnection : INabtoConnection
     public Task PasswordAuthenticateAsync(string username, string password, CancellationToken cancellationToken = default) => throw new NotImplementedException();
     public Task CloseAsync(CancellationToken cancellationToken = default) => throw new NotImplementedException();
     public Task<INabtoStream> OpenStreamAsync(uint port, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-    public ITcpTunnel CreateTcpTunnel() => throw new NotImplementedException();
+    public Task<ITcpTunnel> OpenTcpTunnelAsync(string service, ushort localPort = 0, CancellationToken cancellationToken = default) => throw new NotImplementedException();
     public void Dispose() { }
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 }

@@ -199,9 +199,9 @@ internal sealed class ConnectionImpl : INabtoConnection
     }
 
     /// <inheritdoc />
-    public ITcpTunnel CreateTcpTunnel()
+    public Task<ITcpTunnel> OpenTcpTunnelAsync(string service, ushort localPort = 0, CancellationToken cancellationToken = default)
     {
-        return TcpTunnelImpl.Create(_client, this);
+        return TcpTunnelImpl.OpenAsync(_client, this, service, localPort, cancellationToken);
     }
 
     /// <inheritdoc />

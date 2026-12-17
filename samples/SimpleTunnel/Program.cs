@@ -85,11 +85,8 @@ class Program
                 return;
             }
 
-            var tunnel = connection.CreateTcpTunnel();
-            await tunnel.OpenAsync(serviceValue, localPortValue);
-
-            var localPort = tunnel.GetLocalPort();
-            Console.WriteLine("Connected to simple tunnel, listening for TCP connects on 127.0.0.1:" + localPort);
+            await using var tunnel = await connection.OpenTcpTunnelAsync(serviceValue, localPortValue);
+            Console.WriteLine("Connected to simple tunnel, listening for TCP connects on 127.0.0.1:" + tunnel.LocalPort);
 
             Console.WriteLine("Press CTRL-C to exit.");
             Console.CancelKeyPress += new ConsoleCancelEventHandler(ctrlCHandler);
