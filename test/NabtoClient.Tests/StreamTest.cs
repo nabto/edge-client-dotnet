@@ -56,7 +56,7 @@ public class StreamTest
         await stream.CloseAsync();
         var data = System.Text.UTF8Encoding.UTF8.GetBytes("hello");
         var ex = await Assert.ThrowsAsync<NabtoException>(() => stream.WriteAsync(data));
-        Assert.Equal(NabtoClientError.CLOSED, ex.ErrorCode);
+        Assert.Equal(NabtoErrorCode.Closed, ex.Error);
 
     }
 
@@ -82,7 +82,7 @@ public class StreamTest
         stream.Stop();
         var data = System.Text.UTF8Encoding.UTF8.GetBytes("hello");
         var ex = await Assert.ThrowsAsync<NabtoException>(() => stream.WriteAsync(data));
-        Assert.Equal(NabtoClientError.STOPPED, ex.ErrorCode);
+        Assert.Equal(NabtoErrorCode.Stopped, ex.Error);
     }
 
 

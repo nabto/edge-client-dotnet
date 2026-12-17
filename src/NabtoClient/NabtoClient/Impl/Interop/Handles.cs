@@ -51,7 +51,7 @@ internal sealed class ClientHandle : NabtoHandle
     protected override void Free(IntPtr h)
     {
         int ec = NativeMethods.nabto_client_free2(h);
-        if (ec == NabtoClientError.COULD_BLOCK)
+        if (ec == ErrorCodes.CouldBlock)
         {
             // Released on an SDK callback thread, where the SDK can't free the client. Free it from
             // the thread pool instead of leaking it.

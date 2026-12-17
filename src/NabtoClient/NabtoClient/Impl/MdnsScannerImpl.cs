@@ -71,7 +71,7 @@ internal class MdnsScannerImpl : Nabto.Edge.Client.IMdnsScanner
         }
         var listener = new NativeListener<MdnsResultImpl>(_client, IntPtr.Size, RequestResult, ReadResult);
         int ec = NativeMethods.nabto_client_mdns_resolver_init_listener(_client.Handle, listener.Handle, _subtype);
-        if (ec != NabtoClientError.OK)
+        if (ec != ErrorCodes.Ok)
         {
             listener.Dispose();
             throw NabtoExceptionFactory.Create(ec);

@@ -15,7 +15,7 @@ internal static class NativeAsync
         using var future = FutureImpl.Create(client);
         start(future.Handle);
         int ec = await future.WaitAsync().ConfigureAwait(false);
-        if (ec != NabtoClientError.OK)
+        if (ec != ErrorCodes.Ok)
         {
             throw NabtoExceptionFactory.Create(ec);
         }

@@ -33,7 +33,7 @@ public class ConnectionTest
         var client = INabtoClient.Create();
         var connection = client.CreateConnection();
         var exception = await Assert.ThrowsAsync<NabtoException>(() => connection.ConnectAsync());
-        Assert.Equal(NabtoClientError.INVALID_STATE, exception.ErrorCode);
+        Assert.Equal(NabtoErrorCode.InvalidState, exception.Error);
     }
 
     [Fact]
@@ -46,7 +46,7 @@ public class ConnectionTest
         connection.SetOptions(device.GetConnectOptions());
         connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
         var exception = await Assert.ThrowsAsync<NabtoException>(() => connection.ConnectAsync());
-        Assert.Equal(NabtoClientError.NO_CHANNELS, exception.ErrorCode);
+        Assert.Equal(NabtoErrorCode.NoChannels, exception.Error);
     }
 
     [Fact]
@@ -254,8 +254,8 @@ public class ConnectionTest
         connection.SetOptions(TestDevices.GetNotAttachedDevice().GetConnectOptions());
         connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
         var ex = await Assert.ThrowsAsync<NabtoException>(() => connection.ConnectAsync());
-        Assert.Equal(NabtoClientError.NO_CHANNELS, ex.ErrorCode);
-        Assert.Equal(NabtoClientError.NOT_ATTACHED, connection.GetRemoteChannelErrorCode());
+        Assert.Equal(NabtoErrorCode.NoChannels, ex.Error);
+        Assert.Equal(NabtoErrorCode.NotAttached, connection.GetRemoteChannelErrorCode());
         Assert.False(waitingForAttach);
     }
 
@@ -277,7 +277,7 @@ public class ConnectionTest
         Assert.True(waitingForAttach.Task.Wait(20000));
         connection.Stop();
         var ex = await Assert.ThrowsAsync<NabtoException>(() => connectTask);
-        Assert.Equal(NabtoClientError.STOPPED, ex.ErrorCode);
+        Assert.Equal(NabtoErrorCode.Stopped, ex.Error);
     }
 
     [Fact]
@@ -288,7 +288,7 @@ public class ConnectionTest
         connection.SetOptions(TestDevices.GetNotAttachedDevice().GetConnectOptions());
         connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey(), IgnoreDeviceNotAttached = true, ConnectTimeout = 2000 });
         var ex = await Assert.ThrowsAsync<NabtoException>(() => connection.ConnectAsync());
-        Assert.Equal(NabtoClientError.TIMEOUT, ex.ErrorCode);
+        Assert.Equal(NabtoErrorCode.Timeout, ex.Error);
     }
 
     [Fact]
@@ -301,7 +301,7 @@ public class ConnectionTest
         connection.SetOptions(device.GetConnectOptions());
         connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
         await connection.ConnectAsync();
-        Assert.Equal(NabtoClientError.NONE, connection.GetDirectCandidatesChannelErrorCode());
+        Assert.Equal(NabtoErrorCode.None, connection.GetDirectCandidatesChannelErrorCode());
         await connection.CloseAsync();
     }
 
@@ -329,7 +329,7 @@ public class ConnectionTest
         connection.Stop();
         var coapRequest = connection.CreateCoapRequest("GET", "/hello-world");
         var ex = await Assert.ThrowsAsync<NabtoException>(() => coapRequest.ExecuteAsync());
-        Assert.Equal(NabtoClientError.STOPPED, ex.ErrorCode);
+        Assert.Equal(NabtoErrorCode.Stopped, ex.Error);
     }
 
 

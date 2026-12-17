@@ -34,11 +34,11 @@ public interface ITcpTunnel : IDisposable, IAsyncDisposable
      * <returns>
      *     The Task that will complete once the tunnel is opened.
      * </returns>
-     * <exception cref="NabtoException">Thrown with error code `NOT_FOUND` if requesting an unknown service. </exception>
-     * <exception cref="NabtoException">Thrown with error code `FORBIDDEN` if target device did not allow opening a tunnel to specified service for the current client.</exception>
-     * <exception cref="NabtoException">Thrown with error code `STOPPED` if the tunnel is stopped.</exception>
-     * <exception cref="NabtoException">Thrown with error code `NOT_CONNECTED` if the connection is not established yet..</exception>     
-     * <exception cref="NabtoException">Thrown with error code `PRIVILEGED_PORT` if the connection is not established because the port is privileged and the user does not have access to start a listening socket on that port number.</exception>     
+     * <exception cref="NabtoException">Thrown with error code <see cref="NabtoErrorCode.NotFound"/> if requesting an unknown service. </exception>
+     * <exception cref="NabtoException">Thrown with error code <see cref="NabtoErrorCode.Forbidden"/> if target device did not allow opening a tunnel to specified service for the current client.</exception>
+     * <exception cref="NabtoException">Thrown with error code <see cref="NabtoErrorCode.Stopped"/> if the tunnel is stopped.</exception>
+     * <exception cref="NabtoException">Thrown with error code <see cref="NabtoErrorCode.NotConnected"/> if the connection is not established yet..</exception>     
+     * <exception cref="NabtoException">Thrown with error code <see cref="NabtoErrorCode.PrivilegedPort"/> if the connection is not established because the port is privileged and the user does not have access to start a listening socket on that port number.</exception>     
      */
     public Task OpenAsync(string service, ushort localPort);
 
@@ -50,8 +50,8 @@ public interface ITcpTunnel : IDisposable, IAsyncDisposable
      * <returns>
      *     The Task that will complete once the tunnel is closed.
      * </returns>
-     * <exception cref="NabtoException">Thrown with error code `STOPPED` if the tunnel is stopped.</exception>     
-     * <exception cref="NabtoException">Thrown with error code `INVALID_STATE`  if the tunnel has not been opened yet.</exception>     
+     * <exception cref="NabtoException">Thrown with error code <see cref="NabtoErrorCode.Stopped"/> if the tunnel is stopped.</exception>     
+     * <exception cref="NabtoException">Thrown with error code <see cref="NabtoErrorCode.InvalidState"/>  if the tunnel has not been opened yet.</exception>     
      */
     public Task CloseAsync();
 
@@ -59,11 +59,11 @@ public interface ITcpTunnel : IDisposable, IAsyncDisposable
      * <summary>
      * Get the local port which the tunnel is bound to.
      * </summary>
-     * <exception cref="NabtoException">NabtoException with error code `INVALID_STATE` if the tunnel is not open.</exception>
+     * <exception cref="NabtoException">NabtoException with error code <see cref="NabtoErrorCode.InvalidState"/> if the tunnel is not open.</exception>
      * <returns>
      *     the local port number used.
      * </returns>
-     * <exception cref="NabtoException">Thrown with error code `INVALID_STATE`  if the tunnel has not been opened ye..</exception>     
+     * <exception cref="NabtoException">Thrown with error code <see cref="NabtoErrorCode.InvalidState"/>  if the tunnel has not been opened ye..</exception>     
      */
     public ushort GetLocalPort();
 

@@ -54,7 +54,7 @@ public class TcpTunnelImpl : Nabto.Edge.Client.ITcpTunnel
     {
         ushort localPort = 0;
         int ec = NativeMethods.nabto_client_tcp_tunnel_get_local_port(Handle, out localPort);
-        if (ec != NabtoClientError.OK)
+        if (ec != ErrorCodes.Ok)
         {
             throw NabtoExceptionFactory.Create(ec);
         }

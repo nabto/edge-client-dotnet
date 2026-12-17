@@ -21,7 +21,7 @@ public class ClientStopTest
     private static async Task AssertStoppedAsync(Func<Task> operation)
     {
         var ex = await Assert.ThrowsAsync<NabtoException>(operation);
-        Assert.Equal(NabtoClientError.STOPPED, ex.ErrorCode);
+        Assert.Equal(NabtoErrorCode.Stopped, ex.Error);
     }
 
     [Fact(Timeout = Timeout)]
@@ -135,10 +135,10 @@ public class ClientStopTest
         // Run on another thread, so a call blocking forever fails the test with the timeout.
         await Task.Run(() =>
         {
-            Assert.Equal(NabtoClientError.STOPPED, Assert.Throws<NabtoException>(() => connection.SetOptions(new ConnectionOptions { AppName = "app" })).ErrorCode);
-            Assert.Equal(NabtoClientError.STOPPED, Assert.Throws<NabtoException>(() => connection.GetOptions()).ErrorCode);
-            Assert.Equal(NabtoClientError.STOPPED, Assert.Throws<NabtoException>(() => connection.GetConnectionType()).ErrorCode);
-            Assert.Equal(NabtoClientError.STOPPED, Assert.Throws<NabtoException>(() => scanner.Start()).ErrorCode);
+            Assert.Equal(NabtoErrorCode.Stopped, Assert.Throws<NabtoException>(() => connection.SetOptions(new ConnectionOptions { AppName = "app" })).Error);
+            Assert.Equal(NabtoErrorCode.Stopped, Assert.Throws<NabtoException>(() => connection.GetOptions()).Error);
+            Assert.Equal(NabtoErrorCode.Stopped, Assert.Throws<NabtoException>(() => connection.GetConnectionType()).Error);
+            Assert.Equal(NabtoErrorCode.Stopped, Assert.Throws<NabtoException>(() => scanner.Start()).Error);
             connection.Stop();
             stream.Dispose();
             scanner.Dispose();

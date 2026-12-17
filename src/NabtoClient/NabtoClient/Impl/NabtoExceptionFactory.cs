@@ -4,13 +4,12 @@ internal class NabtoExceptionFactory
 {
     internal static Exception Create(int ec)
     {
-        if (ec == NabtoClientError.INVALID_ARGUMENT)
+        var exception = new NabtoException(ec);
+        if (ec == ErrorCodes.InvalidArgument)
         {
-            return new ArgumentException();
+            // A caller error, so the .NET exception for that; the SDK error stays available as the inner exception.
+            return new ArgumentException(exception.Message, exception);
         }
-        else
-        {
-            return new Nabto.Edge.Client.NabtoException(ec);
-        }
+        return exception;
     }
 }

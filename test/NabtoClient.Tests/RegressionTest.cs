@@ -220,7 +220,33 @@ public class RegressionTest
         connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
         client.Stop();
         var ex = await Assert.ThrowsAsync<NabtoException>(() => connection.ConnectAsync());
-        Assert.Equal(NabtoClientError.STOPPED, ex.ErrorCode);
+        Assert.Equal(NabtoErrorCode.Stopped, ex.Error);
+    }
+
+    [Fact]
+    [Trait("Regression", "L3")]
+    public void InvalidArgumentHasAMessage()
+    {
+        // INVALID_ARGUMENT became an ArgumentException without a message or the SDK error.
+        using var client = INabtoClient.Create();
+        using var connection = client.CreateConnection();
+        var ex = Assert.Throws<ArgumentException>(() => connection.SetOptions("Invalid json"));
+        Assert.False(string.IsNullOrWhiteSpace(ex.Message));
+        var inner = Assert.IsType<NabtoException>(ex.InnerException);
+        Assert.Equal(NabtoErrorCode.InvalidArgument, inner.Error);
+    }
+
+    [Fact]
+    [Trait("Regression", "B12")]
+    public void ErrorCodesAreAnEnum()
+    {
+        // The error codes were mutable public static int fields. A test double can still create an
+        // exception for a code, and gets the SDK's message and native value.
+        var ex = new NabtoException(NabtoErrorCode.NoData);
+        Assert.Equal(NabtoErrorCode.NoData, ex.Error);
+        Assert.Equal(NabtoErrorCode.NoData, ErrorCodes.ToPublic(ex.NativeErrorCode));
+        Assert.False(string.IsNullOrWhiteSpace(ex.Message));
+        Assert.IsAssignableFrom<NabtoEdgeException>(ex);
     }
 
     private sealed class ThrowingLogger : ILogger

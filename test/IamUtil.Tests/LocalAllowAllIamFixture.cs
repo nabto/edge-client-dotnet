@@ -57,7 +57,7 @@ public class LocalAllowAllIamFixture : IAsyncLifetime, IDisposable
                 await _connection.ConnectAsync();
                 return;
             }
-            catch (NabtoException e) when (e.ErrorCode == NabtoClientError.NO_CHANNELS && DateTime.UtcNow < deadline)
+            catch (NabtoException e) when (e.Error == NabtoErrorCode.NoChannels && DateTime.UtcNow < deadline)
             {
                 _connection.Dispose();
                 _connection = CreateConnection();

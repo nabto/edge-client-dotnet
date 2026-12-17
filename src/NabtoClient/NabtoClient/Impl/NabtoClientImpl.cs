@@ -44,7 +44,7 @@ public class NabtoClientImpl : Nabto.Edge.Client.INabtoClient
     public void Stop()
     {
         int ec = NativeMethods.nabto_client_stop2(Handle);
-        if (ec != NabtoClientError.OK)
+        if (ec != ErrorCodes.Ok)
         {
             throw NabtoExceptionFactory.Create(ec);
         }
@@ -161,7 +161,7 @@ public class NabtoClientImpl : Nabto.Edge.Client.INabtoClient
     public unsafe void SetLogger(ILogger logger)
     {
         int ec = NativeMethods.nabto_client_set_log_level(Handle, SdkLogLevel(logger));
-        if (ec != NabtoClientError.OK)
+        if (ec != ErrorCodes.Ok)
         {
             throw NabtoExceptionFactory.Create(ec);
         }
@@ -171,7 +171,7 @@ public class NabtoClientImpl : Nabto.Edge.Client.INabtoClient
             // Weak, so the log callback does not keep the client alive.
             var data = GCHandle.Alloc(this, GCHandleType.Weak);
             ec = NativeMethods.nabto_client_set_log_callback(Handle, &LogCallback, GCHandle.ToIntPtr(data));
-            if (ec != NabtoClientError.OK)
+            if (ec != ErrorCodes.Ok)
             {
                 data.Free();
                 throw NabtoExceptionFactory.Create(ec);
