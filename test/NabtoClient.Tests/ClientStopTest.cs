@@ -124,7 +124,6 @@ public class ClientStopTest
     {
         var (client, connection) = await ConnectAsync(TestDevices.GetStreamDevice());
         var stream = await connection.OpenStreamAsync(42);
-        var scanner = client.CreateMdnsScanner();
         client.Stop();
         // Run on another thread, so a call blocking forever fails the test with the timeout.
         await Task.Run(() =>
@@ -132,11 +131,22 @@ public class ClientStopTest
             Assert.Equal(NabtoErrorCode.Stopped, Assert.Throws<NabtoException>(() => connection.UpdateOptions(new ConnectionOptions { AppName = "app" })).Error);
             Assert.Equal(NabtoErrorCode.Stopped, Assert.Throws<NabtoException>(() => connection.Options).Error);
             Assert.Equal(NabtoErrorCode.Stopped, Assert.Throws<NabtoException>(() => connection.Type).Error);
-            Assert.Equal(NabtoErrorCode.Stopped, Assert.Throws<NabtoException>(() => scanner.Start()).Error);
             stream.Dispose();
-            scanner.Dispose();
             connection.Dispose();
             client.Dispose();
+        });
+    }
+
+    [Fact(Timeout = Timeout)]
+    public async Task MdnsScanAfterStop()
+    {
+        using var client = NabtoClient.Create();
+        client.Stop();
+        await AssertStoppedAsync(async () =>
+        {
+            await foreach (var _ in client.ScanMdnsAsync())
+            {
+            }
         });
     }
 

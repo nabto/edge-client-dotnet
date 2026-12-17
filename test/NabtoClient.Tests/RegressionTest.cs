@@ -101,20 +101,6 @@ public class RegressionTest
     }
 
     [Fact]
-    [Trait("Regression", "B6")]
-    public async Task MdnsHandlerExceptionDoesNotEndTheProcess()
-    {
-        // Like MdnsTest.TestMdnsScan: macOS Local Network privacy blocks multicast on the GitHub
-        // macOS runners, so this is opt in there.
-        if (OperatingSystem.IsMacOS() && Environment.GetEnvironmentVariable("NABTO_TEST_LOCAL_MDNS_DEVICE") != "1")
-        {
-            return;
-        }
-        using var device = new TestDeviceRunner();
-        await IsolatedScenario.RunAsync("mdns-handler-throws", Array.Empty<string>());
-    }
-
-    [Fact]
     [Trait("Regression", "B7")]
     public async Task LoggerExceptionDoesNotEndTheProcess()
     {
@@ -319,6 +305,34 @@ public class LeakRegressionTest
         // Memory which is freed by a finalizer is not a leak here. The connection's event listener
         // frees its slot a moment after the connection is disposed, so wait for that.
         await LiveNativeObjectsAssert.MemoryFreedAsync(baseline);
+    }
+
+    [Fact]
+    public async Task StoppedMdnsScansAreFreed()
+    {
+        LiveNativeObjectsAssert.CollectGarbage();
+        var handles = LiveNativeObjects.Handles;
+        var memory = LiveNativeObjects.MemoryBlocks;
+        using (var client = NabtoClient.Create())
+        {
+            for (int i = 0; i < 5; i++)
+            {
+                // Leaving the enumeration early, and cancelling it.
+                using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
+                try
+                {
+                    await foreach (var _ in client.ScanMdnsAsync(cancellationToken: cts.Token))
+                    {
+                        break;
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                }
+            }
+        }
+        await LiveNativeObjectsAssert.HandlesFreedAsync(handles);
+        await LiveNativeObjectsAssert.MemoryFreedAsync(memory);
     }
 
     [Fact]

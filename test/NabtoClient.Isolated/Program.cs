@@ -21,7 +21,6 @@ try
     switch (args[0])
     {
         case "mdns-result-after-compaction": await Scenarios.MdnsResultAfterCompaction(); break;
-        case "mdns-handler-throws": await Scenarios.MdnsHandlerThrows(); break;
         case "logger-throws": await Scenarios.LoggerThrows(); break;
         case "get-options-repeated": Scenarios.GetOptionsRepeated(int.Parse(args[1])); break;
         case "concurrent-dispose": await Scenarios.ConcurrentDispose(int.Parse(args[1])); break;
@@ -55,7 +54,7 @@ static class Scenarios
         return connection;
     }
 
-    // B1: the SDK writes each mDNS result pointer into a managed field when a result arrives,
+    // B1: the SDK wrote each mDNS result pointer into a managed field when a result arrived,
     // after the native call which got the field's address has returned. The scenario makes sure
     // the call is waiting (no cached results left), moves the field with a compacting collection,
     // and then asks the parent for a new device. Its result is written to the old address, so the
@@ -63,13 +62,24 @@ static class Scenarios
     public static async Task MdnsResultAfterCompaction()
     {
         using var client = NabtoClient.Create();
-        using var scanner = client.CreateMdnsScanner();
+        using var stop = new CancellationTokenSource();
         var results = Channel.CreateUnbounded<MdnsResult>();
-        scanner.Handlers += r => results.Writer.TryWrite(r);
 
-        // Allocated just before the field, so the field moves when these are collected.
+        // Allocated just before the scan, so what the scan allocates moves when these are collected.
         var garbage = Enumerable.Range(0, 10000).Select(_ => new byte[64]).ToList();
-        scanner.Start();
+        var scan = Task.Run(async () =>
+        {
+            try
+            {
+                await foreach (var r in client.ScanMdnsAsync(cancellationToken: stop.Token))
+                {
+                    results.Writer.TryWrite(r);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        });
         while (await ReadAsync(results.Reader, TimeSpan.FromSeconds(2)) != null)
         {
         }
@@ -96,7 +106,8 @@ static class Scenarios
                 break;
             }
         }
-        scanner.Stop();
+        stop.Cancel();
+        await scan;
         Console.WriteLine("found");
     }
 
@@ -111,29 +122,6 @@ static class Scenarios
         {
             return null;
         }
-    }
-
-    // B6: the mDNS loop is async void, so an exception from a result handler ends the process.
-    public static async Task MdnsHandlerThrows()
-    {
-        using var client = NabtoClient.Create();
-        using var scanner = client.CreateMdnsScanner();
-        var thrown = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        scanner.Handlers += r =>
-        {
-            if (thrown.TrySetResult())
-            {
-                throw new InvalidOperationException("result handler failure (expected by the test)");
-            }
-        };
-        scanner.Start();
-        if (await Task.WhenAny(thrown.Task, Task.Delay(ResultTimeout)) != thrown.Task)
-        {
-            throw new Exception($"no mDNS result within {ResultTimeout}");
-        }
-        // Without the fix the process has terminated before this delay ends.
-        await Task.Delay(TimeSpan.FromSeconds(3));
-        scanner.Stop();
     }
 
     // B7: an exception from the logger crosses into native code, which terminates the process.

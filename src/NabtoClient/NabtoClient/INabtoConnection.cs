@@ -208,7 +208,8 @@ public interface INabtoConnection : IDisposable, IAsyncDisposable
     public event EventHandler<ConnectionEventArgs>? StateChanged;
 
     /// <summary>
-    /// The connection events from now on, until the connection is closed, stopped or disposed. Each
+    /// The connection events from now on, until the connection is closed, stopped or disposed, or its
+    /// client is stopped or disposed. Each
     /// enumeration has its own listener, and gets the events from the moment it starts; earlier events
     /// are not replayed.
     /// </summary>
