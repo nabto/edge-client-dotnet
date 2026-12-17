@@ -167,6 +167,23 @@ public interface INabtoConnection : IDisposable, IAsyncDisposable
     public void UpdateOptions(ConnectionOptions options);
 
     /// <summary>
+    /// Set the options in a JSON object, such as <c>{"ProductId": "pr-12345678"}</c>; the others keep
+    /// their values. The SDK documents the options. Use this for options which
+    /// <see cref="ConnectionOptions"/> does not have. Options must be set before <see cref="ConnectAsync"/>.
+    /// </summary>
+    /// <param name="json">The options to set, as a JSON object.</param>
+    /// <exception cref="ArgumentException">The JSON or an option is invalid.</exception>
+    /// <exception cref="NabtoException">Thrown with <see cref="NabtoErrorCode.InvalidState"/> if the connection is connecting or connected.</exception>
+    public void UpdateOptions(string json);
+
+    /// <summary>
+    /// The options of the connection as the SDK has them, as a JSON object, including options which
+    /// <see cref="ConnectionOptions"/> does not have.
+    /// </summary>
+    /// <returns>The options as a JSON object.</returns>
+    public string GetOptionsAsJson();
+
+    /// <summary>
     /// The full fingerprint of the device's public key, encoded as hex. It is used to validate the
     /// identity of the device.
     /// </summary>

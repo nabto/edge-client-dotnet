@@ -110,6 +110,8 @@ internal sealed class FakeConnection : INabtoConnection
 
     public ConnectionOptions Options => throw new NotImplementedException();
     public void UpdateOptions(ConnectionOptions options) => throw new NotImplementedException();
+    public void UpdateOptions(string json) => throw new NotImplementedException();
+    public string GetOptionsAsJson() => throw new NotImplementedException();
     public string DeviceFingerprint => throw new NotImplementedException();
     public string ClientFingerprint => throw new NotImplementedException();
     public ConnectionType Type => throw new NotImplementedException();

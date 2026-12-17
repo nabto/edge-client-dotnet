@@ -335,6 +335,27 @@ public class ConnectionTest
         Assert.Equal("app", options.AppName);
     }
 
+    [Fact]
+    public void OptionsAsJson()
+    {
+        using var client = NabtoClient.Create();
+        using var connection = client.CreateConnection(new ConnectionOptions { ProductId = "pr-12345678" });
+        connection.UpdateOptions("{\"DeviceId\": \"de-12345678\"}");
+        var options = JsonDocument.Parse(connection.GetOptionsAsJson()).RootElement;
+        Assert.Equal("pr-12345678", options.GetProperty("ProductId").GetString());
+        Assert.Equal("de-12345678", options.GetProperty("DeviceId").GetString());
+        Assert.Equal("de-12345678", connection.Options.DeviceId);
+    }
+
+    [Fact]
+    public void InvalidJsonOptions()
+    {
+        using var client = NabtoClient.Create();
+        using var connection = client.CreateConnection(new ConnectionOptions());
+        Assert.Throws<ArgumentException>(() => connection.UpdateOptions("not json"));
+        Assert.Throws<ArgumentException>(() => connection.UpdateOptions("{\"NoSuchOption\": 1}"));
+    }
+
     // Reads events until Closed. The listener is created before this returns, so no event after the
     // call is missed.
     private static async Task<List<ConnectionEvent>> ReadUntilClosedAsync(IAsyncEnumerable<ConnectionEvent> events)

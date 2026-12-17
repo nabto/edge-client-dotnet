@@ -69,7 +69,13 @@ internal sealed class ConnectionImpl : INabtoConnection
     {
         ArgumentNullException.ThrowIfNull(options);
         var serializerOptions = new JsonSerializerOptions { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
-        string json = JsonSerializer.Serialize(options, serializerOptions);
+        UpdateOptions(JsonSerializer.Serialize(options, serializerOptions));
+    }
+
+    /// <inheritdoc />
+    public void UpdateOptions(string json)
+    {
+        ArgumentNullException.ThrowIfNull(json);
         int ec = NativeMethods.nabto_client_connection_set_options(Handle, json);
         if (ec != ErrorCodes.Ok)
         {
@@ -78,16 +84,22 @@ internal sealed class ConnectionImpl : INabtoConnection
     }
 
     /// <inheritdoc />
-    public unsafe ConnectionOptions Options
+    public unsafe string GetOptionsAsJson()
+    {
+        int ec = NativeMethods.nabto_client_connection_get_options(Handle, out byte* options);
+        if (ec != ErrorCodes.Ok)
+        {
+            throw NabtoExceptionFactory.Create(ec);
+        }
+        return Utf8.FromSdkAndFree(options);
+    }
+
+    /// <inheritdoc />
+    public ConnectionOptions Options
     {
         get
         {
-            int ec = NativeMethods.nabto_client_connection_get_options(Handle, out byte* options);
-            if (ec != ErrorCodes.Ok)
-            {
-                throw NabtoExceptionFactory.Create(ec);
-            }
-            string json = Utf8.FromSdkAndFree(options);
+            string json = GetOptionsAsJson();
             try
             {
                 return JsonSerializer.Deserialize<ConnectionOptions>(json) ?? throw NabtoExceptionFactory.Create(ErrorCodes.Parse);

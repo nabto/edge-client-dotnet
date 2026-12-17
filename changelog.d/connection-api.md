@@ -5,8 +5,8 @@
      combined with `with`, e.g.
      `deviceOptions with { PrivateKey = key }`.
  * * `SetOptions(ConnectionOptions)` is `UpdateOptions(ConnectionOptions)`.
-     `SetOptions(string json)` and `GetOptionsAsJson()` are removed; use
-     `ConnectionOptions`.
+     `SetOptions(string json)` is `UpdateOptions(string json)`;
+     `GetOptionsAsJson()` is kept.
  * * `GetOptions()`, `GetDeviceFingerprint()`, `GetClientFingerprint()` and
      `GetConnectionType()` are the properties `Options`, `DeviceFingerprint`,
      `ClientFingerprint` and `Type`.
