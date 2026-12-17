@@ -184,9 +184,10 @@ internal sealed class ConnectionImpl : Nabto.Edge.Client.IConnection
     }
 
     /// <inheritdoc />
-    public Nabto.Edge.Client.ICoapRequest CreateCoapRequest(string method, string path)
+    public Task<CoapResponse> CoapAsync(CoapMethod method, string path, ReadOnlyMemory<byte> payload = default,
+        CoapContentFormat? contentFormat = null, CancellationToken cancellationToken = default)
     {
-        return CoapRequestImpl.Create(_client, this, method, path);
+        return CoapImpl.ExecuteAsync(_client, this, method, path, payload, contentFormat, cancellationToken);
     }
 
     /// <inheritdoc />

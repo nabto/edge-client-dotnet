@@ -141,11 +141,10 @@ static class Scenarios
     {
         using var client = NabtoClient.Create(new NabtoClientOptions { LoggerFactory = new ThrowingLoggerFactory() });
         using var connection = await ConnectAsync(client);
-        using var request = connection.CreateCoapRequest("GET", "/hello-world");
-        var response = await request.ExecuteAsync();
-        if (response.GetResponseStatusCode() != 205)
+        var response = await connection.CoapAsync(CoapMethod.Get, "/hello-world");
+        if (response.StatusCode != 205)
         {
-            throw new Exception($"unexpected status {response.GetResponseStatusCode()}");
+            throw new Exception($"unexpected status {response.StatusCode}");
         }
         await connection.CloseAsync();
     }
@@ -183,8 +182,7 @@ static class Scenarios
                 {
                     try
                     {
-                        using var request = connection.CreateCoapRequest("GET", "/hello-world");
-                        await request.ExecuteAsync();
+                        await connection.CoapAsync(CoapMethod.Get, "/hello-world");
                     }
                     catch (Exception e) when (e is ObjectDisposedException || e is NabtoException)
                     {
@@ -257,12 +255,22 @@ static class Scenarios
         var connection = await ConnectAsync(client);
         var stream = connection.CreateStream();
         var tunnel = connection.CreateTcpTunnel();
-        var request = connection.CreateCoapRequest("GET", "/hello-world");
+        // A request in flight when the client is freed.
+        var request = connection.CoapAsync(CoapMethod.Get, "/hello-world");
         client.Dispose();
-        request.Dispose();
         stream.Dispose();
         tunnel.Dispose();
         connection.Dispose();
+        try
+        {
+            await request;
+        }
+        catch (NabtoException)
+        {
+        }
+        catch (ObjectDisposedException)
+        {
+        }
 
         await CreateAndDropAsync();
         for (int i = 0; i < 5; i++)
@@ -279,7 +287,7 @@ static class Scenarios
         var connection = await ConnectAsync(client);
         connection.CreateStream();
         connection.CreateTcpTunnel();
-        connection.CreateCoapRequest("GET", "/hello-world");
+        _ = connection.CoapAsync(CoapMethod.Get, "/hello-world").ContinueWith(t => t.Exception, TaskScheduler.Default);
     }
 
     private sealed class ThrowingLoggerFactory : ILoggerFactory

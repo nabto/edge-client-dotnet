@@ -26,7 +26,7 @@ public class RegressionTest
     public async Task MalformedCborIsCannotParseResponse()
     {
         // 0xff (a CBOR "break" without an indefinite-length item) is not valid CBOR.
-        var connection = new FakeConnection(new FakeCoapResponse(205, CoapContentFormat.APPLICATION_CBOR, new byte[] { 0xff }));
+        var connection = new FakeConnection(new FakeCoapResponse(205, CoapContentFormat.ApplicationCbor, new byte[] { 0xff }));
         var ex = await Assert.ThrowsAsync<IamException>(() => IamUtil.GetCurrentUserAsync(connection));
         Assert.Equal(IamError.CANNOT_PARSE_RESPONSE, ex.Error);
     }
@@ -36,7 +36,7 @@ public class RegressionTest
     public async Task UserWithoutUsernameIsCannotParseResponse()
     {
         var payload = CBORObject.NewMap().Add("Role", "Administrator").EncodeToBytes();
-        var connection = new FakeConnection(new FakeCoapResponse(205, CoapContentFormat.APPLICATION_CBOR, payload));
+        var connection = new FakeConnection(new FakeCoapResponse(205, CoapContentFormat.ApplicationCbor, payload));
         var ex = await Assert.ThrowsAsync<IamException>(() => IamUtil.GetCurrentUserAsync(connection));
         Assert.Equal(IamError.CANNOT_PARSE_RESPONSE, ex.Error);
     }
@@ -70,7 +70,7 @@ public class IamLiveNativeObjectsCollection
 [Collection(IamLiveNativeObjectsCollection.Name)]
 public class LeakRegressionTest : LocalAllowAllIamFixture
 {
-    [KnownFailingFact("B19", "P3.5")]
+    [Fact]
     [Trait("Regression", "B19")]
     public async Task IamCallsFreeTheirCoapRequests()
     {
@@ -98,10 +98,11 @@ internal sealed class FakeConnection : IConnection
 
     public IConnection.ConnectionEventHandler? ConnectionEventHandlers { get; set; }
 
-    public ICoapRequest CreateCoapRequest(string method, string path)
+    public Task<CoapResponse> CoapAsync(CoapMethod method, string path, ReadOnlyMemory<byte> payload = default,
+        CoapContentFormat? contentFormat = null, CancellationToken cancellationToken = default)
     {
         LastPath = path;
-        return new FakeCoapRequest(_response);
+        return Task.FromResult(_response.ToResponse());
     }
 
     public IConnection.ConnectionType GetConnectionType() => throw new NotImplementedException();
@@ -124,36 +125,18 @@ internal sealed class FakeConnection : IConnection
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 }
 
-internal sealed class FakeCoapRequest : ICoapRequest
-{
-    private readonly FakeCoapResponse _response;
-
-    public FakeCoapRequest(FakeCoapResponse response)
-    {
-        _response = response;
-    }
-
-    public void SetRequestPayload(ushort contentFormat, byte[] data) { }
-    public Task<ICoapResponse> ExecuteAsync() => Task.FromResult<ICoapResponse>(_response);
-    public void Stop() { }
-    public void Dispose() { }
-    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
-}
-
-internal sealed class FakeCoapResponse : ICoapResponse
+internal sealed class FakeCoapResponse
 {
     private readonly ushort _statusCode;
-    private readonly ushort? _contentFormat;
+    private readonly CoapContentFormat? _contentFormat;
     private readonly byte[]? _payload;
 
-    public FakeCoapResponse(ushort statusCode, ushort? contentFormat = null, byte[]? payload = null)
+    public FakeCoapResponse(ushort statusCode, CoapContentFormat? contentFormat = null, byte[]? payload = null)
     {
         _statusCode = statusCode;
         _contentFormat = contentFormat;
         _payload = payload;
     }
 
-    public ushort GetResponseStatusCode() => _statusCode;
-    public ushort GetResponseContentFormat() => _contentFormat ?? throw new NabtoException(NabtoErrorCode.NoData);
-    public byte[] GetResponsePayload() => _payload ?? throw new NabtoException(NabtoErrorCode.NoData);
+    public CoapResponse ToResponse() => new(_statusCode, _contentFormat, _payload ?? Array.Empty<byte>());
 }

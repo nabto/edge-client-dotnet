@@ -58,12 +58,10 @@ internal class User
     {
         var cbor = CBORObject.NewMap().Add("Username", username);
 
-        var req = connection.CreateCoapRequest("POST", "/iam/users");
-        req.SetRequestPayload(CoapContentFormat.APPLICATION_CBOR, cbor.EncodeToBytes());
 
-        var response = await req.ExecuteAsync();
+        var response = await connection.CoapAsync(CoapMethod.Post, "/iam/users", cbor.EncodeToBytes(), CoapContentFormat.ApplicationCbor);
 
-        var statusCode = response.GetResponseStatusCode();
+        var statusCode = response.StatusCode;
 
         switch (statusCode)
         {
@@ -76,10 +74,9 @@ internal class User
 
     public static async Task DeleteUserAsync(Nabto.Edge.Client.IConnection connection, string username)
     {
-        var req = connection.CreateCoapRequest("DELETE", $"/iam/users/{username}");
-        var response = await req.ExecuteAsync();
+        var response = await connection.CoapAsync(CoapMethod.Delete, $"/iam/users/{username}");
 
-        var statusCode = response.GetResponseStatusCode();
+        var statusCode = response.StatusCode;
 
         switch (statusCode)
         {
@@ -153,10 +150,10 @@ internal class User
         return user;
     }
 
-    public static async Task<IamUser> GetUserAsync(Nabto.Edge.Client.ICoapRequest coapRequest)
+    private static async Task<IamUser> GetUserAsync(Task<CoapResponse> request)
     {
-        var response = await coapRequest.ExecuteAsync();
-        var statusCode = response.GetResponseStatusCode();
+        var response = await request;
+        var statusCode = response.StatusCode;
 
         if (statusCode == 404)
         {
@@ -172,15 +169,13 @@ internal class User
 
     public static async Task<IamUser> GetUserAsync(Nabto.Edge.Client.IConnection connection, string username)
     {
-        var coapRequest = connection.CreateCoapRequest("GET", $"/iam/users/{username}");
-        return await GetUserAsync(coapRequest);
+        return await GetUserAsync(connection.CoapAsync(CoapMethod.Get, $"/iam/users/{username}"));
     }
 
 
     public static async Task<IamUser> GetCurrentUserAsync(Nabto.Edge.Client.IConnection connection)
     {
-        var coapRequest = connection.CreateCoapRequest("GET", "/iam/me");
-        return await GetUserAsync(coapRequest);
+        return await GetUserAsync(connection.CoapAsync(CoapMethod.Get, "/iam/me"));
     }
 
 }

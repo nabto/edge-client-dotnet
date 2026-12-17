@@ -74,10 +74,9 @@ internal class DeviceInfo
     }
     internal static async Task<DeviceDetails> GetDeviceDetailsAsync(Nabto.Edge.Client.IConnection connection)
     {
-        var coapRequest = connection.CreateCoapRequest("GET", "/iam/pairing");
-        var response = await coapRequest.ExecuteAsync();
+        var response = await connection.CoapAsync(CoapMethod.Get, "/iam/pairing");
 
-        var statusCode = response.GetResponseStatusCode();
+        var statusCode = response.StatusCode;
         if (statusCode == 404)
         {
             throw new IamException(IamError.IAM_NOT_SUPPORTED);
@@ -85,18 +84,16 @@ internal class DeviceInfo
 
         var data = IamExceptionImpl.HandleDefaultCoapCborPayload(response);
 
-        var dd = DecodeDeviceDetails(CBORObject.DecodeFromBytes(response.GetResponsePayload()));
+        var dd = DecodeDeviceDetails(CBORObject.DecodeFromBytes(response.Payload.ToArray()));
 
         return dd;
     }
 
     internal static async Task UpdateDeviceInfoAsync(Nabto.Edge.Client.IConnection connection, string setting, CBORObject value)
     {
-        var coapRequest = connection.CreateCoapRequest("PUT", $"/iam/device-info/{setting}");
 
-        coapRequest.SetRequestPayload(CoapContentFormat.APPLICATION_CBOR, value.EncodeToBytes());
 
-        var response = await coapRequest.ExecuteAsync();
+        var response = await connection.CoapAsync(CoapMethod.Put, $"/iam/device-info/{setting}", value.EncodeToBytes(), CoapContentFormat.ApplicationCbor);
         IamExceptionImpl.HandleDefaultCoap(response);
     }
 
@@ -107,8 +104,7 @@ internal class DeviceInfo
 
     internal static async Task<List<string>> ListRolesAsync(Nabto.Edge.Client.IConnection connection)
     {
-        var coapRequest = connection.CreateCoapRequest("GET", "/iam/roles");
-        var response = await coapRequest.ExecuteAsync();
+        var response = await connection.CoapAsync(CoapMethod.Get, "/iam/roles");
 
         var data = IamExceptionImpl.HandleDefaultCoapCborPayload(response);
 
@@ -125,8 +121,7 @@ internal class DeviceInfo
 
     internal static async Task<List<string>> GetNotificationCategoriesAsync(Nabto.Edge.Client.IConnection connection)
     {
-        var coapRequest = connection.CreateCoapRequest("GET", "/iam/notification-categories");
-        var response = await coapRequest.ExecuteAsync();
+        var response = await connection.CoapAsync(CoapMethod.Get, "/iam/notification-categories");
 
         var data = IamExceptionImpl.HandleDefaultCoapCborPayload(response);
 

@@ -1,93 +1,112 @@
-using Microsoft.Extensions.Logging;
 using Xunit;
 
 namespace Nabto.Edge.Client.Tests;
 
 public class CoapTest
 {
+    private static async Task<(INabtoClient Client, IConnection Connection)> ConnectAsync()
+    {
+        var client = NabtoClient.Create();
+        var connection = client.CreateConnection();
+        connection.SetOptions(TestDevices.GetCoapDevice().GetConnectOptions());
+        connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
+        await connection.ConnectAsync();
+        return (client, connection);
+    }
+
     [Fact]
     public async Task GetCoapHelloWorld()
     {
-        var client = NabtoClient.Create();
-
-        var connection = client.CreateConnection();
-        var device = TestDevices.GetCoapDevice();
-        connection.SetOptions(device.GetConnectOptions());
-        connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
-        await connection.ConnectAsync();
-
-        var coapRequest = connection.CreateCoapRequest("GET", "/hello-world");
-        var response = await coapRequest.ExecuteAsync();
-
-        ushort statusCode = response.GetResponseStatusCode();
-        ushort contentFormat = response.GetResponseContentFormat();
-        byte[] payload = response.GetResponsePayload();
-
-        Assert.Equal(205, statusCode);
-        Assert.Equal(0, contentFormat);
-        Assert.True(payload.Length > 4);
-    }
-
-    [Fact]
-    public async Task GracefullyHandleDisposeRequestBeforeResponse()
-    {
-        var client = NabtoClient.Create();
-        var connection = client.CreateConnection();
-        var device = TestDevices.GetCoapDevice();
-        connection.SetOptions(device.GetConnectOptions());
-        connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
-        await connection.ConnectAsync();
-
-        ICoapResponse response;
-        using (var coapRequest = connection.CreateCoapRequest("GET", "/hello-world"))
+        var (client, connection) = await ConnectAsync();
+        using (client)
+        using (connection)
         {
-            response = await coapRequest.ExecuteAsync();
-        }
-        Assert.Throws<ObjectDisposedException>(() => response.GetResponseStatusCode());
-    }
+            var response = await connection.CoapAsync(CoapMethod.Get, "/hello-world");
 
-    [Fact]
-    public async Task GracefullyHandleDisposeConnectionBeforeRequest()
-    {
-        var client = NabtoClient.Create();
-
-        // using var loggerFactory = LoggerFactory.Create (builder => builder.AddConsole().AddDebug().SetMinimumLevel(LogLevel.Trace));
-        // var logger = loggerFactory.CreateLogger<NabtoClient>();
-        // client.SetLogger(logger);
-
-        ICoapRequest request;
-        using (var connection = client.CreateConnection())
-        {
-            var device = TestDevices.GetCoapDevice();
-            connection.SetOptions(device.GetConnectOptions());
-            connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
-            await connection.ConnectAsync();
-            request = connection.CreateCoapRequest("GET", "/hello-world");
-        }
-        Exception ex = await Record.ExceptionAsync(async () => await request.ExecuteAsync());
-        Assert.IsType<NabtoException>(ex);
-        Assert.Equal(NabtoErrorCode.Stopped, ((NabtoException)ex).Error);
-    }
-
-    [Fact]
-    public async Task StopRequest()
-    {
-        var client = NabtoClient.Create();
-        var connection = client.CreateConnection();
-        var device = TestDevices.GetCoapDevice();
-        connection.SetOptions(device.GetConnectOptions());
-        connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
-        await connection.ConnectAsync();
-
-        using (var coapRequest = connection.CreateCoapRequest("GET", "/hello-world"))
-        {
-            var task = coapRequest.ExecuteAsync();
-            coapRequest.Stop();
-            Exception ex = await Record.ExceptionAsync(async () => await task);
-            Assert.IsType<NabtoException>(ex);
-            Assert.Equal(NabtoErrorCode.Stopped, ((NabtoException)ex).Error);
+            Assert.Equal(205, response.StatusCode);
+            Assert.Equal(CoapContentFormat.TextPlain, response.ContentFormat);
+            Assert.True(response.Payload.Length > 4);
         }
     }
 
+    [Fact]
+    public async Task ResponseOutlivesTheConnection()
+    {
+        var (client, connection) = await ConnectAsync();
+        CoapResponse response;
+        using (client)
+        using (connection)
+        {
+            response = await connection.CoapAsync(CoapMethod.Get, "/hello-world");
+        }
+        Assert.Equal(205, response.StatusCode);
+        Assert.True(response.Payload.Length > 4);
+    }
 
+    [Fact]
+    public async Task NotFoundIsAResponse()
+    {
+        var (client, connection) = await ConnectAsync();
+        using (client)
+        using (connection)
+        {
+            var response = await connection.CoapAsync(CoapMethod.Get, "/does-not-exist");
+            Assert.Equal(404, response.StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task PayloadWithoutContentFormatIsRejected()
+    {
+        using var client = NabtoClient.Create();
+        using var connection = client.CreateConnection();
+        await Assert.ThrowsAsync<ArgumentException>(() => connection.CoapAsync(CoapMethod.Post, "/hello-world", new byte[] { 1 }));
+    }
+
+    [Fact]
+    public async Task DisposedConnection()
+    {
+        var (client, connection) = await ConnectAsync();
+        using (client)
+        {
+            connection.Dispose();
+            await Assert.ThrowsAsync<ObjectDisposedException>(() => connection.CoapAsync(CoapMethod.Get, "/hello-world"));
+        }
+    }
+
+    [Fact]
+    public async Task CancelledBeforeTheRequest()
+    {
+        var (client, connection) = await ConnectAsync();
+        using (client)
+        using (connection)
+        {
+            using var cts = new CancellationTokenSource();
+            cts.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => connection.CoapAsync(CoapMethod.Get, "/hello-world", cancellationToken: cts.Token));
+        }
+    }
+
+    [Fact]
+    public async Task CancelRequest()
+    {
+        var (client, connection) = await ConnectAsync();
+        using (client)
+        using (connection)
+        {
+            using var cts = new CancellationTokenSource();
+            var task = connection.CoapAsync(CoapMethod.Get, "/hello-world", cancellationToken: cts.Token);
+            cts.Cancel();
+            // The request may have completed before it was stopped.
+            var ex = await Record.ExceptionAsync(() => task);
+            if (ex != null)
+            {
+                var canceled = Assert.IsAssignableFrom<OperationCanceledException>(ex);
+                Assert.Equal(cts.Token, canceled.CancellationToken);
+            }
+            // The connection is still usable.
+            var response = await connection.CoapAsync(CoapMethod.Get, "/hello-world");
+            Assert.Equal(205, response.StatusCode);
+        }
+    }
 }

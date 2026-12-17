@@ -75,10 +75,11 @@ public class RegressionTest
     public async Task CoapRequestKeepsItsConnectionAlive()
     {
         using var client = NabtoClient.Create();
-        var request = await CreateRequestOnDroppedConnectionAsync(client);
-        // Give the garbage collector every chance to collect and finalize the connection. Without the
-        // fix it does, which stops the connection, and the request fails with STOPPED. With the fix
-        // the request keeps its connection alive, so the connection must not be required to go.
+        var request = StartRequestOnDroppedConnectionAsync(client);
+        // Give the garbage collector every chance to collect and finalize the connection while the
+        // request runs. Without the fix it does, which stops the connection, and the request fails
+        // with STOPPED. With the fix the request keeps its connection alive, so the connection must
+        // not be required to go.
         for (int i = 0; i < 5; i++)
         {
             GC.Collect();
@@ -86,20 +87,17 @@ public class RegressionTest
             await Task.Delay(100);
         }
 
-        using (request)
-        {
-            var response = await request.ExecuteAsync();
-            Assert.Equal(205, response.GetResponseStatusCode());
-        }
+        var response = await request;
+        Assert.Equal(205, response.StatusCode);
     }
 
-    // Returns a request whose connection is referenced by nothing else, so the garbage collector may
-    // collect (and finalize) the connection while the request still needs it.
+    // Starts a request on a connection which is referenced by nothing else, so the garbage
+    // collector may collect (and finalize) the connection while the request still needs it.
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static async Task<ICoapRequest> CreateRequestOnDroppedConnectionAsync(INabtoClient client)
+    private static async Task<CoapResponse> StartRequestOnDroppedConnectionAsync(INabtoClient client)
     {
         var connection = await ConnectAsync(client, TestDevices.GetCoapDevice());
-        return connection.CreateCoapRequest("GET", "/hello-world");
+        return await connection.CoapAsync(CoapMethod.Get, "/hello-world");
     }
 
     [Fact]
@@ -155,10 +153,8 @@ public class RegressionTest
     {
         using var client = NabtoClient.Create();
         using var connection = await ConnectAsync(client, TestDevices.GetCoapDevice());
-        using var request = connection.CreateCoapRequest("GET", "/hello-world");
-        request.SetRequestPayload(CoapContentFormat.TEXT_PLAIN, Array.Empty<byte>());
-        var response = await request.ExecuteAsync();
-        Assert.Equal(205, response.GetResponseStatusCode());
+        var response = await connection.CoapAsync(CoapMethod.Get, "/hello-world", Array.Empty<byte>(), CoapContentFormat.TextPlain);
+        Assert.Equal(205, response.StatusCode);
     }
 
     [Fact]
@@ -304,8 +300,7 @@ public class LeakRegressionTest
             await connection.ConnectAsync();
             for (int i = 0; i < 3; i++)
             {
-                using var request = connection.CreateCoapRequest("GET", "/hello-world");
-                await request.ExecuteAsync();
+                await connection.CoapAsync(CoapMethod.Get, "/hello-world");
             }
             await connection.CloseAsync();
         }

@@ -413,17 +413,24 @@ public interface IConnection : IDisposable, IAsyncDisposable
      */
     public NabtoErrorCode GetDirectCandidatesChannelErrorCode();
 
-    /**
-     * <summary>
-     * Create a coap request object. The returned CoapRequest object must be kept alive while in use.
-     * </summary>
-     *
-     * <param name="method"> CoAP request method e.g. GET, POST or PUT</param>
-     * <param name="path"> CoAP request path e.g. /hello-world</param>
-     * <exception cref="AllocationException"> if the underlying SDK failed to create the request</exception>
-     * <returns>the created CoapRequest object.</returns>
-     */
-    public Nabto.Edge.Client.ICoapRequest CreateCoapRequest(string method, string path);
+    /// <summary>
+    /// Make a CoAP request to the device and return its response. The response is copied when the
+    /// request completes, so it stays valid after the connection is gone.
+    /// </summary>
+    /// <param name="method">The method.</param>
+    /// <param name="path">The path, e.g. /hello-world.</param>
+    /// <param name="payload">The request payload. It needs a <paramref name="contentFormat"/>.</param>
+    /// <param name="contentFormat">The content format of the payload, or null to send no payload. A
+    /// content format with an empty payload sends an empty payload with that format.</param>
+    /// <param name="cancellationToken">Stops the request. The call then throws
+    /// <see cref="OperationCanceledException"/>.</param>
+    /// <returns>The response.</returns>
+    /// <exception cref="ArgumentException">There is a payload without a content format.</exception>
+    /// <exception cref="NabtoException">The request failed, e.g. with <see cref="NabtoErrorCode.NotConnected"/>
+    /// or <see cref="NabtoErrorCode.Stopped"/>. A CoAP error status (4.xx, 5.xx) is a response, not an exception.</exception>
+    /// <exception cref="AllocationException">The SDK could not create the request.</exception>
+    public Task<CoapResponse> CoapAsync(CoapMethod method, string path, ReadOnlyMemory<byte> payload = default,
+        CoapContentFormat? contentFormat = null, CancellationToken cancellationToken = default);
 
     /**
      * <summary>

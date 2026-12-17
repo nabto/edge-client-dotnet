@@ -5,37 +5,21 @@ using System.Text;
 
 internal class IamExceptionImpl
 {
-    private static string GetMessage(IamError e, Nabto.Edge.Client.ICoapResponse r)
+    private static string GetMessage(IamError e, CoapResponse r)
     {
-        ushort? contentFormat = null;
-        try
-        {
-            contentFormat = r.GetResponseContentFormat();
-        }
-        catch (NabtoException ne)
-        {
-            if (ne.Error == NabtoErrorCode.NoData)
-            {
-                // no content format, it is still possible that there is an UTF8 text encoded error message in the response
-                contentFormat = CoapContentFormat.TEXT_PLAIN;
-            }
-        }
-
-        if (contentFormat.HasValue && contentFormat == CoapContentFormat.TEXT_PLAIN)
+        // Without a content format there may still be a UTF-8 text error message in the response.
+        if (r.ContentFormat is null or CoapContentFormat.TextPlain && !r.Payload.IsEmpty)
         {
             try
             {
-                var payload = r.GetResponsePayload();
-                var s = Encoding.Default.GetString(payload);
+                var s = Encoding.UTF8.GetString(r.Payload.Span);
                 return e.ToString() + ". Details: " + s + ".";
             }
             catch
             {
             }
         }
-
         return e.ToString();
-
     }
 
     public static IamException Create(IamError e)
@@ -43,19 +27,19 @@ internal class IamExceptionImpl
         return new IamException(e.ToString(), e);
     }
 
-    public static IamException Create(IamError e, Nabto.Edge.Client.ICoapResponse r)
+    public static IamException Create(IamError e, CoapResponse r)
     {
         return new IamException(GetMessage(e, r), e);
     }
 
-    public static IamException Create(IamError e, Nabto.Edge.Client.ICoapResponse r, ushort statusCode)
+    public static IamException Create(IamError e, CoapResponse r, ushort statusCode)
     {
         return new IamException($"StatusCode {statusCode} is unhandled by the code. " + GetMessage(e, r), e);
     }
 
-    public static void HandleDefaultCoap(Nabto.Edge.Client.ICoapResponse r)
+    public static void HandleDefaultCoap(CoapResponse r)
     {
-        ushort statusCode = r.GetResponseStatusCode();
+        ushort statusCode = r.StatusCode;
         if (statusCode >= 200 && statusCode < 300)
         {
             return;
@@ -70,38 +54,21 @@ internal class IamExceptionImpl
         }
     }
 
-    public static byte[] HandleDefaultCoapCborPayload(Nabto.Edge.Client.ICoapResponse r)
+    public static byte[] HandleDefaultCoapCborPayload(CoapResponse r)
     {
         HandleDefaultCoap(r);
-        try
+        if (r.ContentFormat is null)
         {
-            ushort contentFormat = r.GetResponseContentFormat();
-            if (contentFormat != CoapContentFormat.APPLICATION_CBOR)
-            {
-                throw new IamException("The content format is not application/cbor", IamError.CANNOT_PARSE_RESPONSE);
-            }
+            throw new IamException("The coap response does not contain a content format", IamError.CANNOT_PARSE_RESPONSE);
         }
-        catch (NabtoException e)
+        if (r.ContentFormat != CoapContentFormat.ApplicationCbor)
         {
-            if (e.Error == NabtoErrorCode.NoData)
-            {
-                throw new IamException("The coap response does not contain a content format", IamError.CANNOT_PARSE_RESPONSE);
-            }
-            throw;
+            throw new IamException("The content format is not application/cbor", IamError.CANNOT_PARSE_RESPONSE);
         }
-
-        try
+        if (r.Payload.IsEmpty)
         {
-            var data = r.GetResponsePayload();
-            return data;
+            throw new IamException("The coap response is missing expected response data", IamError.CANNOT_PARSE_RESPONSE);
         }
-        catch (NabtoException e)
-        {
-            if (e.Error == NabtoErrorCode.NoData)
-            {
-                throw new IamException("The coap response is missing expected response data", IamError.CANNOT_PARSE_RESPONSE);
-            }
-            throw;
-        }
+        return r.Payload.ToArray();
     }
 };

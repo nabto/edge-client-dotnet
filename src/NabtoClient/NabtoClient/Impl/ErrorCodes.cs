@@ -15,6 +15,7 @@ internal static class ErrorCodes
     internal static readonly int InvalidArgument = NativeMethods.NABTO_CLIENT_EC_INVALID_ARGUMENT_value();
     internal static readonly int Parse = NativeMethods.NABTO_CLIENT_EC_PARSE_value();
     internal static readonly int Unknown = NativeMethods.NABTO_CLIENT_EC_UNKNOWN_value();
+    internal static readonly int NoData = NativeMethods.NABTO_CLIENT_EC_NO_DATA_value();
 
     private static readonly Dictionary<int, NabtoErrorCode> s_toPublic = new()
     {

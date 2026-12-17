@@ -33,9 +33,8 @@ var client = Nabto.Edge.Client.NabtoClient.Create(new NabtoClientOptions { Logge
 var connection = client.CreateConnection();
 connection.SetOptions(new ConnectionOptions {ProductId = "...", DeviceId = "...", ServerConnectToken = "...", PrivateKey = "..."});
 await connection.ConnectAsync();
-var coapRequest = connection.CreateCoapRequest("GET", "/path");
-var response = await coapRequest.ExecuteAsync();
-Console.WriteLine(System.Text.Encoding.UTF8.GetString(response.GetResponsePayload()));
+var response = await connection.CoapAsync(CoapMethod.Get, "/path");
+Console.WriteLine(System.Text.Encoding.UTF8.GetString(response.Payload.Span));
 ```
 
 
