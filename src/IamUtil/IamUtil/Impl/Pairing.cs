@@ -5,9 +5,9 @@ using Nabto.Edge.Client;
 
 internal class Pairing
 {
-    private static void HandlePairingResponse(Nabto.Edge.Client.ICoapResponse response)
+    private static void HandlePairingResponse(CoapResponse response)
     {
-        var statusCode = response.GetResponseStatusCode();
+        var statusCode = response.StatusCode;
 
         switch (statusCode)
         {
@@ -22,10 +22,9 @@ internal class Pairing
 
     public static async Task PairLocalInitialAsync(Nabto.Edge.Client.IConnection connection)
     {
-        var coapRequest = connection.CreateCoapRequest("POST", "/iam/pairing/local-initial");
-        var response = await coapRequest.ExecuteAsync();
+        var response = await connection.CoapAsync(CoapMethod.Post, "/iam/pairing/local-initial");
 
-        var statusCode = response.GetResponseStatusCode();
+        var statusCode = response.StatusCode;
         if (statusCode == 409)
         {
             throw new IamException(IamError.INITIAL_USER_ALREADY_PAIRED);
@@ -36,13 +35,11 @@ internal class Pairing
 
     public static async Task PairLocalOpenAsync(Nabto.Edge.Client.IConnection connection, string desiredUsername)
     {
-        var coapRequest = connection.CreateCoapRequest("POST", "/iam/pairing/local-open");
 
         var cbor = CBORObject.NewMap().Add("Username", desiredUsername);
 
-        coapRequest.SetRequestPayload((ushort)CoapContentFormat.APPLICATION_CBOR, cbor.EncodeToBytes());
 
-        var response = await coapRequest.ExecuteAsync();
+        var response = await connection.CoapAsync(CoapMethod.Post, "/iam/pairing/local-open", cbor.EncodeToBytes(), CoapContentFormat.ApplicationCbor);
 
         HandlePairingResponse(response);
     }
@@ -62,8 +59,7 @@ internal class Pairing
             throw;
         }
 
-        var coapRequest = connection.CreateCoapRequest("POST", "/iam/pairing/password-invite");
-        var response = await coapRequest.ExecuteAsync();
+        var response = await connection.CoapAsync(CoapMethod.Post, "/iam/pairing/password-invite");
         HandlePairingResponse(response);
     }
 
@@ -82,13 +78,11 @@ internal class Pairing
             throw;
         }
 
-        var coapRequest = connection.CreateCoapRequest("POST", "/iam/pairing/password-open");
 
         var cbor = CBORObject.NewMap().Add("Username", desiredUsername);
 
-        coapRequest.SetRequestPayload((ushort)CoapContentFormat.APPLICATION_CBOR, cbor.EncodeToBytes());
 
-        var response = await coapRequest.ExecuteAsync();
+        var response = await connection.CoapAsync(CoapMethod.Post, "/iam/pairing/password-open", cbor.EncodeToBytes(), CoapContentFormat.ApplicationCbor);
         HandlePairingResponse(response);
     }
 }

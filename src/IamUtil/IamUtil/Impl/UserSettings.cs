@@ -5,16 +5,14 @@ using Nabto.Edge.Client;
 
 internal class UserSettings
 {
-    public static async Task UpdateUserSettingAsync(Nabto.Edge.Client.IConnection connection, string username, string coapParameterPath, CBORObject value, Action<ushort, Nabto.Edge.Client.ICoapResponse>? errorHandler = null)
+    public static async Task UpdateUserSettingAsync(Nabto.Edge.Client.IConnection connection, string username, string coapParameterPath, CBORObject value, Action<ushort, CoapResponse>? errorHandler = null)
     {
-        var coapRequest = connection.CreateCoapRequest("PUT", $"/iam/users/{username}/{coapParameterPath}");
 
         var data = value.EncodeToBytes();
-        coapRequest.SetRequestPayload(CoapContentFormat.APPLICATION_CBOR, data);
 
-        var response = await coapRequest.ExecuteAsync();
+        var response = await connection.CoapAsync(CoapMethod.Put, $"/iam/users/{username}/{coapParameterPath}", data, CoapContentFormat.ApplicationCbor);
 
-        var statusCode = response.GetResponseStatusCode();
+        var statusCode = response.StatusCode;
 
         if (errorHandler != null)
         {

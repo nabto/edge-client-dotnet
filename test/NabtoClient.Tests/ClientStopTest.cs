@@ -39,9 +39,8 @@ public class ClientStopTest
     public async Task CoapAfterStop()
     {
         var (client, connection) = await ConnectAsync(TestDevices.GetCoapDevice());
-        var coapRequest = connection.CreateCoapRequest("GET", "/hello-world");
         client.Stop();
-        await AssertStoppedAsync(() => coapRequest.ExecuteAsync());
+        await AssertStoppedAsync(() => connection.CoapAsync(CoapMethod.Get, "/hello-world"));
     }
 
     [Fact(Timeout = Timeout)]

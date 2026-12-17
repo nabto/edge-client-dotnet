@@ -51,8 +51,7 @@ internal class IamSettings
 
     public static async Task<Nabto.Edge.ClientIam.IamSettings> GetIamSettingsAsync(Nabto.Edge.Client.IConnection connection)
     {
-        var coapRequest = connection.CreateCoapRequest("GET", "/iam/settings");
-        var response = await coapRequest.ExecuteAsync();
+        var response = await connection.CoapAsync(CoapMethod.Get, "/iam/settings");
 
         var data = IamExceptionImpl.HandleDefaultCoapCborPayload(response);
 
@@ -63,11 +62,9 @@ internal class IamSettings
 
     public static async Task UpdateIamSettingsAsync(Nabto.Edge.Client.IConnection connection, string setting, CBORObject value)
     {
-        var coapRequest = connection.CreateCoapRequest("PUT", $"/iam/settings/{setting}");
 
-        coapRequest.SetRequestPayload(CoapContentFormat.APPLICATION_CBOR, value.EncodeToBytes());
 
-        var response = await coapRequest.ExecuteAsync();
+        var response = await connection.CoapAsync(CoapMethod.Put, $"/iam/settings/{setting}", value.EncodeToBytes(), CoapContentFormat.ApplicationCbor);
         IamExceptionImpl.HandleDefaultCoap(response);
     }
 

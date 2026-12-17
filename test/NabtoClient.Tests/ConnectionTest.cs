@@ -224,10 +224,8 @@ public class ConnectionTest
         connection.SetOptions(device.GetConnectOptions());
         connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
         await connection.ConnectAsync();
-        var coapRequest = connection.CreateCoapRequest("GET", "/hello-world");
-
         await client.DisposeAsync();
-        await Assert.ThrowsAsync<ObjectDisposedException>(async () => await coapRequest.ExecuteAsync());
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => connection.CoapAsync(CoapMethod.Get, "/hello-world"));
     }
 
     [Fact]
@@ -327,8 +325,7 @@ public class ConnectionTest
         connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
         await connection.ConnectAsync();
         connection.Stop();
-        var coapRequest = connection.CreateCoapRequest("GET", "/hello-world");
-        var ex = await Assert.ThrowsAsync<NabtoException>(() => coapRequest.ExecuteAsync());
+        var ex = await Assert.ThrowsAsync<NabtoException>(() => connection.CoapAsync(CoapMethod.Get, "/hello-world"));
         Assert.Equal(NabtoErrorCode.Stopped, ex.Error);
     }
 
