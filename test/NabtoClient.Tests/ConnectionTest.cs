@@ -15,23 +15,24 @@ public class ConnectionTest
         var client = NabtoClient.Create();
         for (int i = 0; i < 100; i++)
         {
-            var connection = client.CreateConnection();
+            var connection = client.CreateConnection(new ConnectionOptions());
         }
     }
 
     [Fact]
-    public void InvalidFormattedJsonToConnectOptionsThrowsArgumentException()
+    public void InvalidOptionThrowsArgumentException()
     {
-        var client = NabtoClient.Create();
-        var connection = client.CreateConnection();
-        var ex = Assert.Throws<ArgumentException>(() => connection.SetOptions("Invalid json"));
+        using var client = NabtoClient.Create();
+        Assert.Throws<ArgumentException>(() => client.CreateConnection(new ConnectionOptions { PrivateKey = "not a private key" }));
+        using var connection = client.CreateConnection(new ConnectionOptions());
+        Assert.Throws<ArgumentException>(() => connection.UpdateOptions(new ConnectionOptions { PrivateKey = "not a private key" }));
     }
 
     [Fact]
     public async Task ConnectFails()
     {
         var client = NabtoClient.Create();
-        var connection = client.CreateConnection();
+        var connection = client.CreateConnection(new ConnectionOptions());
         var exception = await Assert.ThrowsAsync<NabtoException>(() => connection.ConnectAsync());
         Assert.Equal(NabtoErrorCode.InvalidState, exception.Error);
     }
@@ -42,9 +43,9 @@ public class ConnectionTest
         var client = NabtoClient.Create();
         var device = TestDevices.GetCoapDevice();
         device.DeviceId = "foo";
-        var connection = client.CreateConnection();
-        connection.SetOptions(device.GetConnectOptions());
-        connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
+        var connection = client.CreateConnection(new ConnectionOptions());
+        connection.UpdateOptions(device.GetConnectOptions());
+        connection.UpdateOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
         var exception = await Assert.ThrowsAsync<NabtoException>(() => connection.ConnectAsync());
         Assert.Equal(NabtoErrorCode.NoChannels, exception.Error);
     }
@@ -58,12 +59,12 @@ public class ConnectionTest
         // var logger = loggerFactory.CreateLogger<NabtoClient>();
         // client.SetLogger(logger);
 
-        var connection = client.CreateConnection();
+        var connection = client.CreateConnection(new ConnectionOptions());
         var device = TestDevices.GetCoapDevice();
         device.Local = false;
         device.P2p = false;
-        connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
-        connection.SetOptions(device.GetConnectOptions());
+        connection.UpdateOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
+        connection.UpdateOptions(device.GetConnectOptions());
 
         var serializerOptions = new JsonSerializerOptions { WriteIndented = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
         var options = device.GetConnectOptions();
@@ -71,8 +72,8 @@ public class ConnectionTest
         //        Console.WriteLine("Connection.options: {0}", jsonString);
 
         await connection.ConnectAsync();
-        var type = connection.GetConnectionType();
-        Assert.Equal(IConnection.ConnectionType.Relay, type);
+        var type = connection.Type;
+        Assert.Equal(ConnectionType.Relay, type);
     }
 
 
@@ -85,12 +86,12 @@ public class ConnectionTest
         //var logger = loggerFactory.CreateLogger<NabtoClient>();
         //client.SetLogger(logger);
 
-        var connection = client.CreateConnection();
+        var connection = client.CreateConnection(new ConnectionOptions());
         var device = TestDevices.GetCoapDevice();
-        connection.SetOptions(device.GetConnectOptions());
-        connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
+        connection.UpdateOptions(device.GetConnectOptions());
+        connection.UpdateOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
         await connection.ConnectAsync();
-        var deviceFingerprint = connection.GetDeviceFingerprint();
+        var deviceFingerprint = connection.DeviceFingerprint;
         Assert.Equal(deviceFingerprint, device.Fingerprint);
     }
 
@@ -103,10 +104,10 @@ public class ConnectionTest
         //var logger = loggerFactory.CreateLogger<NabtoClient>();
         //client.SetLogger(logger);
 
-        var connection = client.CreateConnection();
+        var connection = client.CreateConnection(new ConnectionOptions());
         var device = TestDevices.GetCoapDevice();
-        connection.SetOptions(device.GetConnectOptions());
-        connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
+        connection.UpdateOptions(device.GetConnectOptions());
+        connection.UpdateOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
         await connection.ConnectAsync();
         await connection.CloseAsync();
     }
@@ -120,15 +121,16 @@ public class ConnectionTest
         //using var loggerFactory = LoggerFactory.Create (builder => builder.AddConsole().AddDebug().SetMinimumLevel(LogLevel.Trace));
         //var logger = loggerFactory.CreateLogger<NabtoClient>();
         //client.SetLogger(logger);
-        var connection = client.CreateConnection();
-        connection.ConnectionEventHandlers += ((e) =>
+        var connection = client.CreateConnection(new ConnectionOptions());
+        connection.StateChanged += ((_, args) =>
         {
+            var e = args.Event;
             //Console.WriteLine("event {0}", e);
-            if (e == IConnection.ConnectionEvent.Connected) { connected.SetResult(true); } else if (e == IConnection.ConnectionEvent.Closed) { closed.SetResult(true); }
+            if (e == ConnectionEvent.Connected) { connected.SetResult(true); } else if (e == ConnectionEvent.Closed) { closed.SetResult(true); }
         });
         var device = TestDevices.GetCoapDevice();
-        connection.SetOptions(device.GetConnectOptions());
-        connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
+        connection.UpdateOptions(device.GetConnectOptions());
+        connection.UpdateOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
         await connection.ConnectAsync();
         await connection.CloseAsync();
         Assert.True(connected.Task.Wait(5000));
@@ -146,10 +148,10 @@ public class ConnectionTest
         //using var loggerFactory = LoggerFactory.Create (builder => builder.AddConsole().AddDebug().SetMinimumLevel(LogLevel.Trace));
         //var logger = loggerFactory.CreateLogger<NabtoClient>();
         //client.SetLogger(logger);
-        var connection = client.CreateConnection();
+        var connection = client.CreateConnection(new ConnectionOptions());
         var device = TestDevices.GetPasswordAuthenticateDevice();
-        connection.SetOptions(device.GetConnectOptions());
-        connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
+        connection.UpdateOptions(device.GetConnectOptions());
+        connection.UpdateOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
         await connection.ConnectAsync();
         Assert.NotNull(device.Password);
         await connection.PasswordAuthenticateAsync("", device.Password);
@@ -160,7 +162,7 @@ public class ConnectionTest
     public void TestSyncDispose()
     {
         var client = NabtoClient.Create();
-        using (var connection = client.CreateConnection())
+        using (var connection = client.CreateConnection(new ConnectionOptions()))
         {
             // todo: use a mock framework and inject the nabto resources as dependencies to actually test; for now just put a breakpoint in the dispose impl 
             //            Console.WriteLine("Invoking Dispose after this line");
@@ -171,7 +173,7 @@ public class ConnectionTest
     public async Task TestAsyncDispose()
     {
         var client = NabtoClient.Create();
-        await using (var connection = client.CreateConnection())
+        await using (var connection = client.CreateConnection(new ConnectionOptions()))
         {
             // todo: use a mock framework and inject the nabto resources as dependencies to actually test; for now just put a breakpoint in the dispose impl
             //            Console.WriteLine("Invoking AsyncDispose after this line");
@@ -182,7 +184,7 @@ public class ConnectionTest
     public void TestSyncDoubleDisposeOk()
     {
         var client = NabtoClient.Create();
-        var connection = client.CreateConnection();
+        var connection = client.CreateConnection(new ConnectionOptions());
 
         connection.Dispose();
 
@@ -194,7 +196,7 @@ public class ConnectionTest
     public async void TestAsyncDoubleDisposalOk()
     {
         var client = NabtoClient.Create();
-        var connection = client.CreateConnection();
+        var connection = client.CreateConnection(new ConnectionOptions());
 
         await connection.DisposeAsync();
 
@@ -206,10 +208,10 @@ public class ConnectionTest
     public async Task GracefullyHandleDisposeClientBeforeConnect()
     {
         var client = NabtoClient.Create();
-        var connection = client.CreateConnection();
+        var connection = client.CreateConnection(new ConnectionOptions());
         var device = TestDevices.GetCoapDevice();
-        connection.SetOptions(device.GetConnectOptions());
-        connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
+        connection.UpdateOptions(device.GetConnectOptions());
+        connection.UpdateOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
 
         await client.DisposeAsync();
         await Assert.ThrowsAsync<ObjectDisposedException>(async () => await connection.ConnectAsync());
@@ -219,10 +221,10 @@ public class ConnectionTest
     public async Task GracefullyHandleDisposeClientBeforeCoapRequest()
     {
         var client = NabtoClient.Create();
-        var connection = client.CreateConnection();
+        var connection = client.CreateConnection(new ConnectionOptions());
         var device = TestDevices.GetCoapDevice();
-        connection.SetOptions(device.GetConnectOptions());
-        connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
+        connection.UpdateOptions(device.GetConnectOptions());
+        connection.UpdateOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
         await connection.ConnectAsync();
         await client.DisposeAsync();
         await Assert.ThrowsAsync<ObjectDisposedException>(() => connection.CoapAsync(CoapMethod.Get, "/hello-world"));
@@ -232,10 +234,10 @@ public class ConnectionTest
     public void TestGetOptions()
     {
         var client = NabtoClient.Create();
-        var connection = client.CreateConnection();
+        var connection = client.CreateConnection(new ConnectionOptions());
         var uid = Guid.NewGuid().ToString();
-        connection.SetOptions(new ConnectionOptions { AppName = uid });
-        var options = connection.GetOptions();
+        connection.UpdateOptions(new ConnectionOptions { AppName = uid });
+        var options = connection.Options;
         Assert.Equal(options.AppName, uid);
     }
 
@@ -244,16 +246,17 @@ public class ConnectionTest
     {
         var waitingForAttach = false;
         var client = NabtoClient.Create();
-        var connection = client.CreateConnection();
-        connection.ConnectionEventHandlers += ((e) =>
+        var connection = client.CreateConnection(new ConnectionOptions());
+        connection.StateChanged += ((_, args) =>
         {
-            if (e == IConnection.ConnectionEvent.WaitingForAttach) { waitingForAttach = true; }
+            var e = args.Event;
+            if (e == ConnectionEvent.WaitingForAttach) { waitingForAttach = true; }
         });
-        connection.SetOptions(TestDevices.GetNotAttachedDevice().GetConnectOptions());
-        connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
+        connection.UpdateOptions(TestDevices.GetNotAttachedDevice().GetConnectOptions());
+        connection.UpdateOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
         var ex = await Assert.ThrowsAsync<NabtoException>(() => connection.ConnectAsync());
         Assert.Equal(NabtoErrorCode.NoChannels, ex.Error);
-        Assert.Equal(NabtoErrorCode.NotAttached, connection.GetRemoteChannelErrorCode());
+        Assert.Equal(NabtoErrorCode.NotAttached, connection.ChannelErrors.Remote);
         Assert.False(waitingForAttach);
     }
 
@@ -262,29 +265,34 @@ public class ConnectionTest
     {
         var waitingForAttach = new TaskCompletionSource<bool>();
         var client = NabtoClient.Create();
-        var connection = client.CreateConnection();
-        connection.ConnectionEventHandlers += ((e) =>
+        var connection = client.CreateConnection(new ConnectionOptions());
+        connection.StateChanged += ((_, args) =>
         {
-            if (e == IConnection.ConnectionEvent.WaitingForAttach) { waitingForAttach.TrySetResult(true); }
+            var e = args.Event;
+            if (e == ConnectionEvent.WaitingForAttach) { waitingForAttach.TrySetResult(true); }
         });
-        connection.SetOptions(TestDevices.GetNotAttachedDevice().GetConnectOptions());
+        connection.UpdateOptions(TestDevices.GetNotAttachedDevice().GetConnectOptions());
         // The event is emitted when the basestation reports that the device is not attached, which can
         // take a while on a cold start, so do not race it against a short connect timeout.
-        connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey(), IgnoreDeviceNotAttached = true, ConnectTimeout = 30000 });
-        var connectTask = connection.ConnectAsync();
+        connection.UpdateOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey(), IgnoreDeviceNotAttached = true, ConnectTimeout = 30000 });
+        using var cts = new CancellationTokenSource();
+        var connectTask = connection.ConnectAsync(cts.Token);
         Assert.True(waitingForAttach.Task.Wait(20000));
-        connection.Stop();
-        var ex = await Assert.ThrowsAsync<NabtoException>(() => connectTask);
-        Assert.Equal(NabtoErrorCode.Stopped, ex.Error);
+        cts.Cancel();
+        var ex = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => connectTask);
+        Assert.Equal(cts.Token, ex.CancellationToken);
+        // Cancelling stopped the connection.
+        var coapEx = await Assert.ThrowsAsync<NabtoException>(() => connection.CoapAsync(CoapMethod.Get, "/hello-world"));
+        Assert.Equal(NabtoErrorCode.Stopped, coapEx.Error);
     }
 
     [Fact]
     public async Task TestConnectWaitingForAttachTimeout()
     {
         var client = NabtoClient.Create();
-        var connection = client.CreateConnection();
-        connection.SetOptions(TestDevices.GetNotAttachedDevice().GetConnectOptions());
-        connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey(), IgnoreDeviceNotAttached = true, ConnectTimeout = 2000 });
+        var connection = client.CreateConnection(new ConnectionOptions());
+        connection.UpdateOptions(TestDevices.GetNotAttachedDevice().GetConnectOptions());
+        connection.UpdateOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey(), IgnoreDeviceNotAttached = true, ConnectTimeout = 2000 });
         var ex = await Assert.ThrowsAsync<NabtoException>(() => connection.ConnectAsync());
         Assert.Equal(NabtoErrorCode.Timeout, ex.Error);
     }
@@ -294,12 +302,12 @@ public class ConnectionTest
     {
         // Direct candidates are not enabled, so the channel is never used.
         var client = NabtoClient.Create();
-        var connection = client.CreateConnection();
+        var connection = client.CreateConnection(new ConnectionOptions());
         var device = TestDevices.GetCoapDevice();
-        connection.SetOptions(device.GetConnectOptions());
-        connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
+        connection.UpdateOptions(device.GetConnectOptions());
+        connection.UpdateOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
         await connection.ConnectAsync();
-        Assert.Equal(NabtoErrorCode.None, connection.GetDirectCandidatesChannelErrorCode());
+        Assert.Equal(NabtoErrorCode.None, connection.ChannelErrors.DirectCandidates);
         await connection.CloseAsync();
     }
 
@@ -307,27 +315,78 @@ public class ConnectionTest
     public void TestGetOptionsAttachAndTimeouts()
     {
         var client = NabtoClient.Create();
-        var connection = client.CreateConnection();
-        connection.SetOptions(new ConnectionOptions { IgnoreDeviceNotAttached = true, ConnectTimeout = 4242, MdnsTimeout = 1234 });
-        var options = connection.GetOptions();
+        var connection = client.CreateConnection(new ConnectionOptions());
+        connection.UpdateOptions(new ConnectionOptions { IgnoreDeviceNotAttached = true, ConnectTimeout = 4242, MdnsTimeout = 1234 });
+        var options = connection.Options;
         Assert.True(options.IgnoreDeviceNotAttached);
         Assert.Equal(4242, options.ConnectTimeout);
         Assert.Equal(1234, options.MdnsTimeout);
     }
 
     [Fact]
-    public async Task TestStop()
+    public void CreateWithOptions()
     {
-        var client = NabtoClient.Create();
-        var connection = client.CreateConnection();
-        var device = TestDevices.GetCoapDevice();
-        connection.SetOptions(device.GetConnectOptions());
-        connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
-        await connection.ConnectAsync();
-        connection.Stop();
-        var ex = await Assert.ThrowsAsync<NabtoException>(() => connection.CoapAsync(CoapMethod.Get, "/hello-world"));
-        Assert.Equal(NabtoErrorCode.Stopped, ex.Error);
+        using var client = NabtoClient.Create();
+        using var connection = client.CreateConnection(new ConnectionOptions { ProductId = "pr-12345678", DeviceId = "de-12345678" });
+        connection.UpdateOptions(new ConnectionOptions { AppName = "app" });
+        var options = connection.Options;
+        Assert.Equal("pr-12345678", options.ProductId);
+        Assert.Equal("de-12345678", options.DeviceId);
+        Assert.Equal("app", options.AppName);
     }
 
+    // Reads events until Closed. The listener is created before this returns, so no event after the
+    // call is missed.
+    private static async Task<List<ConnectionEvent>> ReadUntilClosedAsync(IAsyncEnumerable<ConnectionEvent> events)
+    {
+        var result = new List<ConnectionEvent>();
+        await foreach (var e in events)
+        {
+            result.Add(e);
+            if (e == ConnectionEvent.Closed)
+            {
+                break;
+            }
+        }
+        return result;
+    }
 
+    [Fact]
+    public async Task TwoEventReadersGetTheSameEvents()
+    {
+        using var client = NabtoClient.Create();
+        using var connection = client.CreateConnection(TestDevices.GetCoapDevice().GetConnectOptions() with { PrivateKey = client.CreatePrivateKey() });
+        var first = ReadUntilClosedAsync(connection.ReadEventsAsync());
+        var second = ReadUntilClosedAsync(connection.ReadEventsAsync());
+        await connection.ConnectAsync();
+        await connection.CloseAsync();
+        var timeout = Task.Delay(TimeSpan.FromSeconds(10));
+        Assert.NotSame(timeout, await Task.WhenAny(Task.WhenAll(first, second), timeout));
+        Assert.Equal(new[] { ConnectionEvent.Connected, ConnectionEvent.Closed }, (await first).Where(e => e != ConnectionEvent.ChannelChanged));
+        Assert.Equal(await first, await second);
+    }
+
+    [Fact]
+    public async Task CancelReadingEvents()
+    {
+        using var client = NabtoClient.Create();
+        using var connection = client.CreateConnection(new ConnectionOptions());
+        using var cts = new CancellationTokenSource();
+        var reading = ReadUntilClosedAsync(connection.ReadEventsAsync(cts.Token));
+        cts.Cancel();
+        var ex = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => reading);
+        Assert.Equal(cts.Token, ex.CancellationToken);
+    }
+
+    [Fact]
+    public async Task EventsEndWhenTheConnectionIsDisposed()
+    {
+        using var client = NabtoClient.Create();
+        var connection = client.CreateConnection(new ConnectionOptions());
+        var reading = ReadUntilClosedAsync(connection.ReadEventsAsync());
+        connection.Dispose();
+        var timeout = Task.Delay(TimeSpan.FromSeconds(10));
+        Assert.Same(reading, await Task.WhenAny(reading, timeout));
+        Assert.Empty(await reading);
+    }
 }

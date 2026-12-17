@@ -93,9 +93,9 @@ internal sealed class NabtoClientImpl : Nabto.Edge.Client.INabtoClient
     }
 
     /// <inheritdoc/>
-    public Nabto.Edge.Client.IConnection CreateConnection()
+    public INabtoConnection CreateConnection(ConnectionOptions options)
     {
-        return Nabto.Edge.Client.Impl.ConnectionImpl.Create(this);
+        return ConnectionImpl.Create(this, options);
     }
 
     /// <inheritdoc/>

@@ -4,12 +4,12 @@ namespace Nabto.Edge.Client.Tests;
 
 public class CoapTest
 {
-    private static async Task<(INabtoClient Client, IConnection Connection)> ConnectAsync()
+    private static async Task<(INabtoClient Client, INabtoConnection Connection)> ConnectAsync()
     {
         var client = NabtoClient.Create();
-        var connection = client.CreateConnection();
-        connection.SetOptions(TestDevices.GetCoapDevice().GetConnectOptions());
-        connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
+        var connection = client.CreateConnection(new ConnectionOptions());
+        connection.UpdateOptions(TestDevices.GetCoapDevice().GetConnectOptions());
+        connection.UpdateOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
         await connection.ConnectAsync();
         return (client, connection);
     }
@@ -59,7 +59,7 @@ public class CoapTest
     public async Task PayloadWithoutContentFormatIsRejected()
     {
         using var client = NabtoClient.Create();
-        using var connection = client.CreateConnection();
+        using var connection = client.CreateConnection(new ConnectionOptions());
         await Assert.ThrowsAsync<ArgumentException>(() => connection.CoapAsync(CoapMethod.Post, "/hello-world", new byte[] { 1 }));
     }
 

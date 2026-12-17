@@ -20,7 +20,7 @@ internal class Pairing
         }
     }
 
-    public static async Task PairLocalInitialAsync(Nabto.Edge.Client.IConnection connection)
+    public static async Task PairLocalInitialAsync(INabtoConnection connection)
     {
         var response = await connection.CoapAsync(CoapMethod.Post, "/iam/pairing/local-initial");
 
@@ -33,7 +33,7 @@ internal class Pairing
         HandlePairingResponse(response);
     }
 
-    public static async Task PairLocalOpenAsync(Nabto.Edge.Client.IConnection connection, string desiredUsername)
+    public static async Task PairLocalOpenAsync(INabtoConnection connection, string desiredUsername)
     {
 
         var cbor = CBORObject.NewMap().Add("Username", desiredUsername);
@@ -44,7 +44,7 @@ internal class Pairing
         HandlePairingResponse(response);
     }
 
-    public static async Task PairPasswordInviteAsync(Nabto.Edge.Client.IConnection connection, string username, string password)
+    public static async Task PairPasswordInviteAsync(INabtoConnection connection, string username, string password)
     {
         try
         {
@@ -63,7 +63,7 @@ internal class Pairing
         HandlePairingResponse(response);
     }
 
-    public static async Task PairPasswordOpenAsync(Nabto.Edge.Client.IConnection connection, string desiredUsername, string password)
+    public static async Task PairPasswordOpenAsync(INabtoConnection connection, string desiredUsername, string password)
     {
         try
         {

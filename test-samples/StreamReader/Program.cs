@@ -36,9 +36,8 @@ class Program
         rootCommand.SetHandler(async (productIdValue, deviceIdValue) =>
         {
 
-            var connection = client.CreateConnection();
             var privateKey = client.CreatePrivateKey();
-            connection.SetOptions(new ConnectionOptions { PrivateKey = privateKey, ProductId = productIdValue, DeviceId = deviceIdValue, ServerConnectToken = "demosct" });
+            var connection = client.CreateConnection(new ConnectionOptions { PrivateKey = privateKey, ProductId = productIdValue, DeviceId = deviceIdValue, ServerConnectToken = "demosct" });
 
             await connection.ConnectAsync();
 

@@ -6,7 +6,7 @@ namespace Nabto.Edge.Client.Impl;
 using Nabto.Edge.Client.Impl.Interop;
 
 /// <inheritdoc />
-internal sealed class ConnectionImpl : Nabto.Edge.Client.IConnection
+internal sealed class ConnectionImpl : INabtoConnection
 {
 
     private readonly ConnectionHandle _handle;
@@ -15,7 +15,7 @@ internal sealed class ConnectionImpl : Nabto.Edge.Client.IConnection
     internal bool _disposed;
 
     /// <inheritdoc/>
-    public Nabto.Edge.Client.IConnection.ConnectionEventHandler? ConnectionEventHandlers { get; set; }
+    public event EventHandler<ConnectionEventArgs>? StateChanged;
 
     private static void AssertClientIsAlive(NabtoClientImpl client)
     {
@@ -23,11 +23,6 @@ internal sealed class ConnectionImpl : Nabto.Edge.Client.IConnection
         {
             throw new ObjectDisposedException("NabtoClient", "The NabtoClient instance associated with this Connection instance has been disposed.");
         }
-    }
-
-    private void AssertClientIsAlive()
-    {
-        AssertClientIsAlive(_client);
     }
 
     private void AssertSelfIsAlive()
@@ -38,11 +33,22 @@ internal sealed class ConnectionImpl : Nabto.Edge.Client.IConnection
         }
     }
 
-    internal static ConnectionImpl Create(Nabto.Edge.Client.Impl.NabtoClientImpl client)
+    internal static ConnectionImpl Create(Nabto.Edge.Client.Impl.NabtoClientImpl client, ConnectionOptions options)
     {
+        ArgumentNullException.ThrowIfNull(options);
         AssertClientIsAlive(client);
         var handle = NabtoHandle.Wrap<ConnectionHandle>(NativeMethods.nabto_client_connection_new(client.Handle), "Connection");
-        return new ConnectionImpl(client, handle);
+        var connection = new ConnectionImpl(client, handle);
+        try
+        {
+            connection.UpdateOptions(options);
+        }
+        catch
+        {
+            connection.Dispose();
+            throw;
+        }
+        return connection;
     }
 
     private ConnectionImpl(Nabto.Edge.Client.Impl.NabtoClientImpl client, ConnectionHandle handle)
@@ -52,135 +58,119 @@ internal sealed class ConnectionImpl : Nabto.Edge.Client.IConnection
         _connectionEventsListener = new ConnectionEventsListenerImpl(this, client);
     }
 
-    internal void DispatchConnectionEvent(Nabto.Edge.Client.IConnection.ConnectionEvent e)
+    internal void DispatchConnectionEvent(ConnectionEvent e)
     {
-        ConnectionEventHandlers?.Invoke(e);
+        StateChanged?.Invoke(this, new ConnectionEventArgs(e));
     }
 
 
     /// <inheritdoc />
-    public void SetOptions(string json)
+    public void UpdateOptions(ConnectionOptions options)
     {
-        AssertSelfIsAlive();
-        int ec = NativeMethods.nabto_client_connection_set_options(_handle, json);
-        if (ec != 0)
+        ArgumentNullException.ThrowIfNull(options);
+        var serializerOptions = new JsonSerializerOptions { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
+        string json = JsonSerializer.Serialize(options, serializerOptions);
+        int ec = NativeMethods.nabto_client_connection_set_options(Handle, json);
+        if (ec != ErrorCodes.Ok)
         {
             throw NabtoExceptionFactory.Create(ec);
         }
     }
 
     /// <inheritdoc />
-    public void SetOptions(ConnectionOptions options)
+    public unsafe ConnectionOptions Options
     {
-        var serializerOptions = new JsonSerializerOptions { WriteIndented = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
-        string jsonString = JsonSerializer.Serialize(options, serializerOptions);
-        SetOptions(jsonString);
-    }
-
-    /// <inheritdoc />
-    public unsafe string GetOptionsAsJson()
-    {
-        AssertSelfIsAlive();
-        int ec = NativeMethods.nabto_client_connection_get_options(_handle, out byte* options);
-        if (ec != 0)
+        get
         {
-            throw NabtoExceptionFactory.Create(ec);
-        }
-        return Utf8.FromSdkAndFree(options);
-    }
-
-    /// <inheritdoc />
-    public ConnectionOptions GetOptions()
-    {
-        AssertSelfIsAlive();
-        string json = GetOptionsAsJson();
-        try
-        {
-            var options = JsonSerializer.Deserialize<ConnectionOptions>(json);
-            if (options == null)
+            int ec = NativeMethods.nabto_client_connection_get_options(Handle, out byte* options);
+            if (ec != ErrorCodes.Ok)
+            {
+                throw NabtoExceptionFactory.Create(ec);
+            }
+            string json = Utf8.FromSdkAndFree(options);
+            try
+            {
+                return JsonSerializer.Deserialize<ConnectionOptions>(json) ?? throw NabtoExceptionFactory.Create(ErrorCodes.Parse);
+            }
+            catch (JsonException)
             {
                 throw NabtoExceptionFactory.Create(ErrorCodes.Parse);
             }
-            return options;
         }
-        catch (JsonException)
+    }
+
+    /// <inheritdoc />
+    public unsafe string DeviceFingerprint
+    {
+        get
         {
-            throw NabtoExceptionFactory.Create(ErrorCodes.Parse);
+            int ec = NativeMethods.nabto_client_connection_get_device_fingerprint(Handle, out byte* fingerprint);
+            if (ec != ErrorCodes.Ok)
+            {
+                throw NabtoExceptionFactory.Create(ec);
+            }
+            return Utf8.FromSdkAndFree(fingerprint);
         }
     }
 
-
     /// <inheritdoc />
-    public unsafe string GetDeviceFingerprint()
+    public unsafe string ClientFingerprint
     {
-        AssertSelfIsAlive();
-        int ec = NativeMethods.nabto_client_connection_get_device_fingerprint(_handle, out byte* fingerprint);
-        if (ec != 0)
+        get
         {
-            throw NabtoExceptionFactory.Create(ec);
+            int ec = NativeMethods.nabto_client_connection_get_client_fingerprint(Handle, out byte* fingerprint);
+            if (ec != ErrorCodes.Ok)
+            {
+                throw NabtoExceptionFactory.Create(ec);
+            }
+            return Utf8.FromSdkAndFree(fingerprint);
         }
-        return Utf8.FromSdkAndFree(fingerprint);
     }
 
-
-    /// <inheritdoc />
-    public unsafe string GetClientFingerprint()
-    {
-        AssertSelfIsAlive();
-        int ec = NativeMethods.nabto_client_connection_get_client_fingerprint(_handle, out byte* fingerprint);
-        if (ec != 0)
-        {
-            throw NabtoExceptionFactory.Create(ec);
-        }
-        return Utf8.FromSdkAndFree(fingerprint);
-    }
-
-
-    /// <inheritdoc />
-    public async Task ConnectAsync()
-    {
-        AssertSelfIsAlive();
-        await NativeAsync.RunAsync(_client, future => NativeMethods.nabto_client_connection_connect(_handle, future));
-    }
-
-
-    /// <inheritdoc />
-    public async Task CloseAsync()
-    {
-        AssertSelfIsAlive();
-        await NativeAsync.RunAsync(_client, future => NativeMethods.nabto_client_connection_close(_handle, future));
-    }
-
-
-    /// <inheritdoc/>
-    public void Stop()
+    // The SDK stops a pending connect, close or password authentication only by stopping the connection.
+    private void StopConnection()
     {
         NativeMethods.nabto_client_connection_stop(Handle);
     }
 
     /// <inheritdoc />
-    public async Task PasswordAuthenticateAsync(string username, string password)
+    public Task ConnectAsync(CancellationToken cancellationToken = default)
     {
-        AssertSelfIsAlive();
-        await NativeAsync.RunAsync(_client, future => NativeMethods.nabto_client_connection_password_authenticate(_handle, username, password, future));
+        var handle = Handle;
+        return NativeAsync.RunAsync(_client, future => NativeMethods.nabto_client_connection_connect(handle, future), StopConnection, cancellationToken);
     }
 
     /// <inheritdoc />
-    public NabtoErrorCode GetLocalChannelErrorCode()
+    public Task CloseAsync(CancellationToken cancellationToken = default)
     {
-        return ErrorCodes.ToPublic(NativeMethods.nabto_client_connection_get_local_channel_error_code(Handle));
+        var handle = Handle;
+        return NativeAsync.RunAsync(_client, future => NativeMethods.nabto_client_connection_close(handle, future), StopConnection, cancellationToken);
     }
 
     /// <inheritdoc />
-    public NabtoErrorCode GetRemoteChannelErrorCode()
+    public Task PasswordAuthenticateAsync(string username, string password, CancellationToken cancellationToken = default)
     {
-        return ErrorCodes.ToPublic(NativeMethods.nabto_client_connection_get_remote_channel_error_code(Handle));
+        var handle = Handle;
+        return NativeAsync.RunAsync(_client, future => NativeMethods.nabto_client_connection_password_authenticate(handle, username, password, future), StopConnection, cancellationToken);
     }
 
     /// <inheritdoc />
-    public NabtoErrorCode GetDirectCandidatesChannelErrorCode()
+    public ChannelErrors ChannelErrors
     {
-        return ErrorCodes.ToPublic(NativeMethods.nabto_client_connection_get_direct_candidates_channel_error_code(Handle));
+        get
+        {
+            var handle = Handle;
+            return new ChannelErrors(
+                ErrorCodes.ToPublic(NativeMethods.nabto_client_connection_get_local_channel_error_code(handle)),
+                ErrorCodes.ToPublic(NativeMethods.nabto_client_connection_get_remote_channel_error_code(handle)),
+                ErrorCodes.ToPublic(NativeMethods.nabto_client_connection_get_direct_candidates_channel_error_code(handle)));
+        }
+    }
+
+    /// <inheritdoc />
+    public IAsyncEnumerable<ConnectionEvent> ReadEventsAsync(CancellationToken cancellationToken = default)
+    {
+        return ConnectionEventsListenerImpl.ReadEventsAsync(this, _client, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -191,31 +181,33 @@ internal sealed class ConnectionImpl : Nabto.Edge.Client.IConnection
     }
 
     /// <inheritdoc />
-    public Nabto.Edge.Client.IStream CreateStream()
+    public IStream CreateStream()
     {
         return StreamImpl.Create(_client, this);
     }
 
     /// <inheritdoc />
-    public Nabto.Edge.Client.ITcpTunnel CreateTcpTunnel()
+    public ITcpTunnel CreateTcpTunnel()
     {
         return TcpTunnelImpl.Create(_client, this);
     }
 
     /// <inheritdoc />
-    public IConnection.ConnectionType GetConnectionType()
+    public ConnectionType Type
     {
-        int connectionType;
-        int ec = NativeMethods.nabto_client_connection_get_type(Handle, out connectionType);
-        if (ec != ErrorCodes.Ok)
+        get
         {
-            throw NabtoExceptionFactory.Create(ec);
-        }
-        switch ((NativeMethods.NabtoClientConnectionType)connectionType)
-        {
-            case NativeMethods.NabtoClientConnectionType.Direct: return IConnection.ConnectionType.Direct;
-            case NativeMethods.NabtoClientConnectionType.Relay: return IConnection.ConnectionType.Relay;
-            default: throw NabtoExceptionFactory.Create(ErrorCodes.Unknown);
+            int ec = NativeMethods.nabto_client_connection_get_type(Handle, out int connectionType);
+            if (ec != ErrorCodes.Ok)
+            {
+                throw NabtoExceptionFactory.Create(ec);
+            }
+            switch ((NativeMethods.NabtoClientConnectionType)connectionType)
+            {
+                case NativeMethods.NabtoClientConnectionType.Direct: return ConnectionType.Direct;
+                case NativeMethods.NabtoClientConnectionType.Relay: return ConnectionType.Relay;
+                default: throw NabtoExceptionFactory.Create(ErrorCodes.Unknown);
+            }
         }
     }
 

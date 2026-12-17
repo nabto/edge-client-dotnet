@@ -15,9 +15,9 @@ public class PairInvitePasswordTest : LocalAllowAllIamFixture
         string password = "supersecret";
         await IamUtil.CreateUserAsync(_connection, new IamUser { Username = username, Password = password, Role = "Administrator" });
 
-        var c = _client.CreateConnection();
-        c.SetOptions(GetConnectionOptions());
-        c.SetOptions(new ConnectionOptions { PrivateKey = _client.CreatePrivateKey() });
+        var c = _client.CreateConnection(new ConnectionOptions());
+        c.UpdateOptions(GetConnectionOptions());
+        c.UpdateOptions(new ConnectionOptions { PrivateKey = _client.CreatePrivateKey() });
 
         await c.ConnectAsync();
 

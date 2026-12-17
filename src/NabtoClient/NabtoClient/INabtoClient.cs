@@ -41,17 +41,14 @@ public interface INabtoClient : IDisposable, IAsyncDisposable
      */
     public string CreatePrivateKey();
 
-    /**
-     * <summary>
-     *
-     * <para>Create a connection object.</para>
-     *
-     * <para>The created connection can then be configured and opened. Returned object must be kept alive while in use.</para>
-     *
-     * </summary>
-     * <exception cref="AllocationException"> if the underlying SDK fails creating a connection object</exception>
-     */
-    public IConnection CreateConnection();
+    /// <summary>
+    /// Create a connection with the given options. Connect it with <see cref="INabtoConnection.ConnectAsync"/>.
+    /// </summary>
+    /// <param name="options">The options, e.g. product id, device id, private key and server connect token.</param>
+    /// <returns>The connection.</returns>
+    /// <exception cref="ArgumentException">An option is invalid.</exception>
+    /// <exception cref="AllocationException">The SDK could not create the connection.</exception>
+    public INabtoConnection CreateConnection(ConnectionOptions options);
 
     /**
      * <summary>
@@ -85,7 +82,7 @@ public interface INabtoClient : IDisposable, IAsyncDisposable
      * <summary>
      * Stop the client. All pending operations (connects, CoAP requests, stream and tunnel operations,
      * mDNS scans) complete with a <c>NabtoException</c> with error code <see cref="NabtoErrorCode.Stopped"/>. Operations started
-     * after the client is stopped, and methods which need the running client (e.g. <c>IConnection.SetOptions</c>),
+     * after the client is stopped, and methods which need the running client (e.g. <c>INabtoConnection.SetOptions</c>),
      * fail the same way. This blocks until all pending callbacks are
      * handled. The client is still disposed with <c>Dispose()</c>, which also stops it.
      * </summary>

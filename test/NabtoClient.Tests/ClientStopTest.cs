@@ -8,12 +8,12 @@ public class ClientStopTest
 {
     private const int Timeout = 20000;
 
-    private static async Task<(INabtoClient, IConnection)> ConnectAsync(TestDevice device)
+    private static async Task<(INabtoClient, INabtoConnection)> ConnectAsync(TestDevice device)
     {
         var client = NabtoClient.Create();
-        var connection = client.CreateConnection();
-        connection.SetOptions(device.GetConnectOptions());
-        connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
+        var connection = client.CreateConnection(new ConnectionOptions());
+        connection.UpdateOptions(device.GetConnectOptions());
+        connection.UpdateOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
         await connection.ConnectAsync();
         return (client, connection);
     }
@@ -28,9 +28,9 @@ public class ClientStopTest
     public async Task ConnectAfterStop()
     {
         var client = NabtoClient.Create();
-        var connection = client.CreateConnection();
-        connection.SetOptions(TestDevices.GetCoapDevice().GetConnectOptions());
-        connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
+        var connection = client.CreateConnection(new ConnectionOptions());
+        connection.UpdateOptions(TestDevices.GetCoapDevice().GetConnectOptions());
+        connection.UpdateOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
         client.Stop();
         await AssertStoppedAsync(() => connection.ConnectAsync());
     }
@@ -83,11 +83,11 @@ public class ClientStopTest
     public async Task PendingConnectIsStopped()
     {
         var client = NabtoClient.Create();
-        var connection = client.CreateConnection();
+        var connection = client.CreateConnection(new ConnectionOptions());
         var waitingForAttach = new TaskCompletionSource();
-        connection.ConnectionEventHandlers += e => { if (e == IConnection.ConnectionEvent.WaitingForAttach) { waitingForAttach.TrySetResult(); } };
-        connection.SetOptions(TestDevices.GetNotAttachedDevice().GetConnectOptions());
-        connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey(), IgnoreDeviceNotAttached = true, ConnectTimeout = 60000 });
+        connection.StateChanged += (_, args) => { if (args.Event == ConnectionEvent.WaitingForAttach) { waitingForAttach.TrySetResult(); } };
+        connection.UpdateOptions(TestDevices.GetNotAttachedDevice().GetConnectOptions());
+        connection.UpdateOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey(), IgnoreDeviceNotAttached = true, ConnectTimeout = 60000 });
         var connectTask = connection.ConnectAsync();
         await waitingForAttach.Task;
         client.Stop();
@@ -112,11 +112,11 @@ public class ClientStopTest
     public async Task PendingConnectIsStoppedByDispose()
     {
         var client = NabtoClient.Create();
-        var connection = client.CreateConnection();
+        var connection = client.CreateConnection(new ConnectionOptions());
         var waitingForAttach = new TaskCompletionSource();
-        connection.ConnectionEventHandlers += e => { if (e == IConnection.ConnectionEvent.WaitingForAttach) { waitingForAttach.TrySetResult(); } };
-        connection.SetOptions(TestDevices.GetNotAttachedDevice().GetConnectOptions());
-        connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey(), IgnoreDeviceNotAttached = true, ConnectTimeout = 60000 });
+        connection.StateChanged += (_, args) => { if (args.Event == ConnectionEvent.WaitingForAttach) { waitingForAttach.TrySetResult(); } };
+        connection.UpdateOptions(TestDevices.GetNotAttachedDevice().GetConnectOptions());
+        connection.UpdateOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey(), IgnoreDeviceNotAttached = true, ConnectTimeout = 60000 });
         var connectTask = connection.ConnectAsync();
         await waitingForAttach.Task;
         await client.DisposeAsync();
@@ -134,11 +134,10 @@ public class ClientStopTest
         // Run on another thread, so a call blocking forever fails the test with the timeout.
         await Task.Run(() =>
         {
-            Assert.Equal(NabtoErrorCode.Stopped, Assert.Throws<NabtoException>(() => connection.SetOptions(new ConnectionOptions { AppName = "app" })).Error);
-            Assert.Equal(NabtoErrorCode.Stopped, Assert.Throws<NabtoException>(() => connection.GetOptions()).Error);
-            Assert.Equal(NabtoErrorCode.Stopped, Assert.Throws<NabtoException>(() => connection.GetConnectionType()).Error);
+            Assert.Equal(NabtoErrorCode.Stopped, Assert.Throws<NabtoException>(() => connection.UpdateOptions(new ConnectionOptions { AppName = "app" })).Error);
+            Assert.Equal(NabtoErrorCode.Stopped, Assert.Throws<NabtoException>(() => connection.Options).Error);
+            Assert.Equal(NabtoErrorCode.Stopped, Assert.Throws<NabtoException>(() => connection.Type).Error);
             Assert.Equal(NabtoErrorCode.Stopped, Assert.Throws<NabtoException>(() => scanner.Start()).Error);
-            connection.Stop();
             stream.Dispose();
             scanner.Dispose();
             connection.Dispose();

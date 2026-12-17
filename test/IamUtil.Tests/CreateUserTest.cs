@@ -13,7 +13,7 @@ public class CreateUserTest : LocalAllowAllIamFixture
         IamException ex = await Assert.ThrowsAsync<IamException>(async () => { await IamUtil.GetCurrentUserAsync(_connection); });
         Assert.Equal(IamError.USER_DOES_NOT_EXIST, ex.Error);
 
-        await IamUtil.UpdateUserFingerprintAsync(_connection, username, _connection.GetClientFingerprint());
+        await IamUtil.UpdateUserFingerprintAsync(_connection, username, _connection.ClientFingerprint);
 
         var user = await IamUtil.GetCurrentUserAsync(_connection);
         Assert.Equal(username, user.Username);

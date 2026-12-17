@@ -45,9 +45,9 @@ public class NabtoClientTest
         var sdkLogger = new CapturingLogger();
         var factory = new TestLoggerFactory(category => category == NabtoClient.SdkLogCategory ? sdkLogger : new CapturingLogger());
         using var client = NabtoClient.Create(new NabtoClientOptions { LoggerFactory = factory });
-        using var connection = client.CreateConnection();
-        connection.SetOptions(TestDevices.GetCoapDevice().GetConnectOptions());
-        connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
+        using var connection = client.CreateConnection(new ConnectionOptions());
+        connection.UpdateOptions(TestDevices.GetCoapDevice().GetConnectOptions());
+        connection.UpdateOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
         await connection.ConnectAsync();
         await connection.CloseAsync();
 
@@ -65,9 +65,9 @@ public class NabtoClientTest
 #pragma warning disable CS0618 // SetLogger is obsolete, and kept for one release.
         client.SetLogger(logger);
 #pragma warning restore CS0618
-        using var connection = client.CreateConnection();
-        connection.SetOptions(TestDevices.GetCoapDevice().GetConnectOptions());
-        connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
+        using var connection = client.CreateConnection(new ConnectionOptions());
+        connection.UpdateOptions(TestDevices.GetCoapDevice().GetConnectOptions());
+        connection.UpdateOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
         await connection.ConnectAsync();
         await connection.CloseAsync();
 

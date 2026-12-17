@@ -54,8 +54,7 @@ class Program
         {
 
             Console.WriteLine("Connecting to the device, ProductId: " + productIdValue + ", DeviceId: " + deviceIdValue);
-            var connection = client.CreateConnection();
-            connection.SetOptions(new ConnectionOptions { ProductId = productIdValue, DeviceId = deviceIdValue, ServerConnectToken = "demosct", PrivateKey = client.CreatePrivateKey() });
+            var connection = client.CreateConnection(new ConnectionOptions { ProductId = productIdValue, DeviceId = deviceIdValue, ServerConnectToken = "demosct", PrivateKey = client.CreatePrivateKey() });
 
             try
             {
@@ -65,8 +64,8 @@ class Program
             {
                 if (ex.Error == NabtoErrorCode.NoChannels)
                 {
-                    var localError = connection.GetLocalChannelErrorCode();
-                    var remoteError = connection.GetRemoteChannelErrorCode();
+                    var localError = connection.ChannelErrors.Local;
+                    var remoteError = connection.ChannelErrors.Remote;
                     if (remoteError != NabtoErrorCode.None)
                     {
                         Console.WriteLine("Could not connect to the device remotely. The error is: " + remoteError);

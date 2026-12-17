@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace Nabto.Edge.Client.Impl;
@@ -61,18 +62,23 @@ internal sealed class NativeListener<T>
 
     /// <summary>
     /// The values, until the listener is stopped. Throws <see cref="NabtoException"/> on any other
-    /// error, instead of asking again. Frees the listener when the sequence ends. Read it once.
+    /// error, instead of asking again. Cancelling the token stops the listener, and the sequence then
+    /// ends with <see cref="OperationCanceledException"/>. Frees the listener when the sequence ends.
+    /// Read it once.
     /// </summary>
-    internal async IAsyncEnumerable<T> ReadAllAsync()
+    internal async IAsyncEnumerable<T> ReadAllAsync([EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
+        using var registration = cancellationToken.Register(Stop);
         try
         {
             while (true)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 _request(_listener.Handle, _future.Handle, _slot);
                 int ec = await _future.WaitAsync().ConfigureAwait(false);
                 if (ec == ErrorCodes.Stopped)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     yield break;
                 }
                 if (ec != ErrorCodes.Ok)

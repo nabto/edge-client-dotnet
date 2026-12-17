@@ -72,7 +72,7 @@ internal class DeviceInfo
         }
         return dd;
     }
-    internal static async Task<DeviceDetails> GetDeviceDetailsAsync(Nabto.Edge.Client.IConnection connection)
+    internal static async Task<DeviceDetails> GetDeviceDetailsAsync(INabtoConnection connection)
     {
         var response = await connection.CoapAsync(CoapMethod.Get, "/iam/pairing");
 
@@ -89,7 +89,7 @@ internal class DeviceInfo
         return dd;
     }
 
-    internal static async Task UpdateDeviceInfoAsync(Nabto.Edge.Client.IConnection connection, string setting, CBORObject value)
+    internal static async Task UpdateDeviceInfoAsync(INabtoConnection connection, string setting, CBORObject value)
     {
 
 
@@ -97,12 +97,12 @@ internal class DeviceInfo
         IamExceptionImpl.HandleDefaultCoap(response);
     }
 
-    internal static Task UpdateDeviceFriendlyNameAsync(Nabto.Edge.Client.IConnection connection, string friendlyName)
+    internal static Task UpdateDeviceFriendlyNameAsync(INabtoConnection connection, string friendlyName)
     {
         return UpdateDeviceInfoAsync(connection, "friendly-name", CBORObject.FromObject(friendlyName));
     }
 
-    internal static async Task<List<string>> ListRolesAsync(Nabto.Edge.Client.IConnection connection)
+    internal static async Task<List<string>> ListRolesAsync(INabtoConnection connection)
     {
         var response = await connection.CoapAsync(CoapMethod.Get, "/iam/roles");
 
@@ -119,7 +119,7 @@ internal class DeviceInfo
 
     }
 
-    internal static async Task<List<string>> GetNotificationCategoriesAsync(Nabto.Edge.Client.IConnection connection)
+    internal static async Task<List<string>> GetNotificationCategoriesAsync(INabtoConnection connection)
     {
         var response = await connection.CoapAsync(CoapMethod.Get, "/iam/notification-categories");
 
