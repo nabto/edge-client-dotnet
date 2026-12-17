@@ -97,6 +97,25 @@ public class MdnsTest
     }
 
     [Fact]
+    public async Task DisposingTheClientBetweenResultsEndsTheScan()
+    {
+        if (!LocalDevicesAreVisible)
+        {
+            return;
+        }
+        var client = NabtoClient.Create();
+        using var device = new TestDeviceRunner();
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        int results = 0;
+        await foreach (var _ in client.ScanMdnsAsync(cancellationToken: cts.Token))
+        {
+            results++;
+            client.Dispose();
+        }
+        Assert.Equal(1, results);
+    }
+
+    [Fact]
     public void ScanIsLazy()
     {
         // Nothing starts until the enumeration does, so an unused scan needs no disposing.

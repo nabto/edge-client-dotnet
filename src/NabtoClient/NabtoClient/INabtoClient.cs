@@ -61,7 +61,7 @@ public interface INabtoClient : IDisposable, IAsyncDisposable
     /// <see cref="OperationCanceledException"/>.</param>
     /// <returns>The results, as they arrive.</returns>
     /// <exception cref="NabtoException">The scan could not start, e.g. with <see cref="NabtoErrorCode.Stopped"/>.
-    /// If the client is stopped during the scan, the enumeration ends.</exception>
+    /// If the client is stopped or disposed during the scan, the enumeration ends.</exception>
     /// <exception cref="AllocationException">The SDK could not create the scan.</exception>
     public IAsyncEnumerable<MdnsResult> ScanMdnsAsync(string subtype = "", CancellationToken cancellationToken = default);
 

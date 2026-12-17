@@ -21,6 +21,7 @@ internal sealed class NativeListener<T>
     /// <summary>Reads a value from the slot after the future resolved with OK.</summary>
     internal delegate T Read(IntPtr slot);
 
+    private readonly NabtoClientImpl _client;
     private readonly ListenerImpl _listener;
     private readonly FutureImpl _future;
     private readonly Request _request;
@@ -29,6 +30,7 @@ internal sealed class NativeListener<T>
 
     internal NativeListener(NabtoClientImpl client, int slotSize, Request request, Read read)
     {
+        _client = client;
         _listener = ListenerImpl.Create(client);
         try
         {
@@ -61,7 +63,7 @@ internal sealed class NativeListener<T>
     }
 
     /// <summary>
-    /// The values, until the listener is stopped. Throws <see cref="NabtoException"/> on any other
+    /// The values, until the listener is stopped or the client is disposed. Throws <see cref="NabtoException"/> on any other
     /// error, instead of asking again. Cancelling the token stops the listener, and the sequence then
     /// ends with <see cref="OperationCanceledException"/>. Frees the listener when the sequence ends.
     /// Read it once.
@@ -74,8 +76,18 @@ internal sealed class NativeListener<T>
             while (true)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                _request(_listener.Handle, _future.Handle, _slot);
-                int ec = await _future.WaitAsync().ConfigureAwait(false);
+                int ec;
+                try
+                {
+                    _request(_listener.Handle, _future.Handle, _slot);
+                    ec = await _future.WaitAsync().ConfigureAwait(false);
+                }
+                catch (ObjectDisposedException) when (_client._disposed)
+                {
+                    // The client was disposed between two values, e.g. by the consumer while it
+                    // handled the last one. That stops the listener, as it does during a request.
+                    ec = ErrorCodes.Stopped;
+                }
                 if (ec == ErrorCodes.Stopped)
                 {
                     cancellationToken.ThrowIfCancellationRequested();

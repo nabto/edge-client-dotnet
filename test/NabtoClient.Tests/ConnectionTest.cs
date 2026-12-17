@@ -410,4 +410,27 @@ public class ConnectionTest
         Assert.Same(reading, await Task.WhenAny(reading, timeout));
         Assert.Empty(await reading);
     }
+
+    [Fact]
+    public async Task EventsEndWhenTheClientIsDisposedBetweenEvents()
+    {
+        var client = NabtoClient.Create();
+        using var connection = client.CreateConnection(TestDevices.GetCoapDevice().GetConnectOptions() with { PrivateKey = client.CreatePrivateKey() });
+        var events = new List<ConnectionEvent>();
+        var connected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reading = Task.Run(async () =>
+        {
+            await foreach (var e in connection.ReadEventsAsync())
+            {
+                events.Add(e);
+                // Disposed while the consumer handles an event, before the next one is requested.
+                await connected.Task;
+                client.Dispose();
+            }
+        });
+        await connection.ConnectAsync();
+        connected.SetResult();
+        await reading.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(new[] { ConnectionEvent.Connected }, events);
+    }
 }
