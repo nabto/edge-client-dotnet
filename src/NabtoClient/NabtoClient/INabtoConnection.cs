@@ -274,10 +274,20 @@ public interface INabtoConnection : IDisposable, IAsyncDisposable
     /// <exception cref="AllocationException">The SDK could not create the stream.</exception>
     public Task<INabtoStream> OpenStreamAsync(uint port, CancellationToken cancellationToken = default);
 
-    /// <summary>Create a TCP tunnel.</summary>
+    /// <summary>Open a TCP tunnel to a service of the device (see <see cref="ITcpTunnel"/>).</summary>
+    /// <param name="service">The id of the service in the device's configuration, e.g. "http", "ssh" or "rtsp".</param>
+    /// <param name="localPort">The local port to listen on, or 0 to let the system choose one; it is
+    /// then <see cref="ITcpTunnel.LocalPort"/>.</param>
+    /// <param name="cancellationToken">Stops opening the tunnel. The call then throws
+    /// <see cref="OperationCanceledException"/>.</param>
+    /// <returns>The open tunnel.</returns>
+    /// <exception cref="NabtoException">The tunnel could not be opened, e.g. with
+    /// <see cref="NabtoErrorCode.NotFound"/> for an unknown service, <see cref="NabtoErrorCode.Forbidden"/>
+    /// if the device doesn't allow this client to use the service, <see cref="NabtoErrorCode.PrivilegedPort"/>
+    /// if the process may not listen on <paramref name="localPort"/>, <see cref="NabtoErrorCode.NotConnected"/>
+    /// or <see cref="NabtoErrorCode.Stopped"/>.</exception>
     /// <exception cref="AllocationException">The SDK could not create the tunnel.</exception>
-    /// <returns>The TCP tunnel.</returns>
-    public ITcpTunnel CreateTcpTunnel();
+    public Task<ITcpTunnel> OpenTcpTunnelAsync(string service, ushort localPort = 0, CancellationToken cancellationToken = default);
 
     /// <summary>Close the connection gracefully: the device is told.</summary>
     /// <param name="cancellationToken">Stops the connection instead of waiting for the close. The call then

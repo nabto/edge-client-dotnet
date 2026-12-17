@@ -1,93 +1,135 @@
 using Xunit;
-using Microsoft.Extensions.Logging;
 using System.Net;
 using System.Net.Sockets;
 
 namespace Nabto.Edge.Client.Tests;
 
+// The tunnel device has an "http" service with a web server behind it.
 public class TcpTunnelTest
 {
-
     private static async Task<INabtoConnection> CreateTcpTunnelDeviceConnectionAsync()
     {
         var client = NabtoClient.Create();
-        // using var loggerFactory = LoggerFactory.Create (builder => builder.AddConsole());
-        // var logger = loggerFactory.CreateLogger<NabtoClient>();
-        // client.SetLogger(logger);
-        var connection = client.CreateConnection(new ConnectionOptions());
-        var device = TestDevices.GetTcpTunnelDevice();
-        connection.UpdateOptions(device.GetConnectOptions());
-        connection.UpdateOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
+        var connection = client.CreateConnection(TestDevices.GetTcpTunnelDevice().GetConnectOptions() with { PrivateKey = client.CreatePrivateKey() });
         await connection.ConnectAsync();
         return connection;
     }
 
-    [Fact]
-    public async Task TestOpenClose()
+    private static async Task GetAsync(ushort port)
     {
-        var connection = await CreateTcpTunnelDeviceConnectionAsync();
-        var tunnel = connection.CreateTcpTunnel();
-
-        ushort localPort = 0;
-        await tunnel.OpenAsync("http", localPort);
-        await tunnel.CloseAsync();
-    }
-
-    [Fact]
-    public async Task TestGetDataFromTunnel()
-    {
-        var connection = await CreateTcpTunnelDeviceConnectionAsync();
-        var tunnel = connection.CreateTcpTunnel();
-
-        ushort localPort = 0;
-        await tunnel.OpenAsync("http", localPort);
-        ushort boundPort = tunnel.GetLocalPort();
-        HttpClient client = new HttpClient();
-
-        using HttpResponseMessage response = await client.GetAsync("http://127.0.0.1:" + boundPort + "/");
+        using var http = new HttpClient();
+        using var response = await http.GetAsync($"http://127.0.0.1:{port}/");
         response.EnsureSuccessStatusCode();
-        string responseBody = await response.Content.ReadAsStringAsync();
+    }
+
+    [Fact]
+    public async Task OpenClose()
+    {
+        await using var connection = await CreateTcpTunnelDeviceConnectionAsync();
+        await using var tunnel = await connection.OpenTcpTunnelAsync("http");
+        Assert.NotEqual(0, tunnel.LocalPort);
+        await tunnel.CloseAsync();
+        // The port is kept after the close.
+        Assert.NotEqual(0, tunnel.LocalPort);
+    }
+
+    [Fact]
+    public async Task GetDataThroughTheTunnel()
+    {
+        await using var connection = await CreateTcpTunnelDeviceConnectionAsync();
+        await using var tunnel = await connection.OpenTcpTunnelAsync("http");
+        await GetAsync(tunnel.LocalPort);
         await tunnel.CloseAsync();
     }
 
-    // TODO 2023-01-19 there is a bug in the nabto cliend sdk SC-1944.
-    // [Fact]
-    // public async void TestOpenTunnelUsedPort()
-    // {
-    //     IPAddress localAddr = IPAddress.Parse("127.0.0.1");
-    //     TcpListener server = new TcpListener(localAddr, 0);
-    //     server.Start();
-    //     int localPort = ((IPEndPoint)server.LocalEndpoint).Port;
-
-    //     var connection = await CreateTcpTunnelDeviceConnectionAsync();
-    //     var tunnel = connection.CreateTcpTunnel();
-
-    //     var ex = await Assert.ThrowsAsync<NabtoException>(() => tunnel.OpenAsync("http", (ushort)localPort));
-    //     Assert.Equal(NabtoErrorCode.PortInUse, ex.Error);
-    // }
+    [Fact]
+    public async Task ChosenLocalPort()
+    {
+        // Find a free port, then let the tunnel listen on it.
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        ushort port = (ushort)((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+        await using var connection = await CreateTcpTunnelDeviceConnectionAsync();
+        await using var tunnel = await connection.OpenTcpTunnelAsync("http", port);
+        Assert.Equal(port, tunnel.LocalPort);
+        await GetAsync(port);
+    }
 
     [Fact]
-    public async Task TestDisposeTunnel()
+    public async Task UnknownService()
     {
-        var connection = await CreateTcpTunnelDeviceConnectionAsync();
-        var tunnel = connection.CreateTcpTunnel();
-        ushort localPort = 0;
-        await tunnel.OpenAsync("http", localPort);
+        await using var connection = await CreateTcpTunnelDeviceConnectionAsync();
+        var ex = await Assert.ThrowsAsync<NabtoException>(() => connection.OpenTcpTunnelAsync("no-such-service"));
+        Assert.Equal(NabtoErrorCode.NotFound, ex.Error);
+    }
+
+    [Fact]
+    public async Task OpenOnAConnectionWhichIsNotConnected()
+    {
+        using var client = NabtoClient.Create();
+        await using var connection = client.CreateConnection(new ConnectionOptions());
+        var ex = await Assert.ThrowsAsync<NabtoException>(() => connection.OpenTcpTunnelAsync("http"));
+        Assert.Equal(NabtoErrorCode.NotConnected, ex.Error);
+    }
+
+    [Fact]
+    public async Task OpenTunnelOnAUsedPort()
+    {
+        var server = new TcpListener(IPAddress.Loopback, 0);
+        server.Start();
+        try
+        {
+            ushort port = (ushort)((IPEndPoint)server.LocalEndpoint).Port;
+            await using var connection = await CreateTcpTunnelDeviceConnectionAsync();
+            var ex = await Assert.ThrowsAsync<NabtoException>(() => connection.OpenTcpTunnelAsync("http", port));
+            // On Windows, .NET binds the listener with SO_EXCLUSIVEADDRUSE, so the SDK's bind fails
+            // with WSAEACCES instead of WSAEADDRINUSE, which the SDK reports as PrivilegedPort.
+            Assert.Equal(OperatingSystem.IsWindows() ? NabtoErrorCode.PrivilegedPort : NabtoErrorCode.PortInUse, ex.Error);
+        }
+        finally
+        {
+            server.Stop();
+        }
+    }
+
+    [Fact]
+    public async Task CloseAfterDispose()
+    {
+        await using var connection = await CreateTcpTunnelDeviceConnectionAsync();
+        var tunnel = await connection.OpenTcpTunnelAsync("http");
+        ushort port = tunnel.LocalPort;
         await tunnel.DisposeAsync();
-        Assert.Throws<ObjectDisposedException>(() => tunnel.GetLocalPort());
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => tunnel.CloseAsync());
+        Assert.Equal(port, tunnel.LocalPort);
     }
 
     [Fact]
-    public async Task TestStopTunnel()
+    public async Task DisposeStopsListening()
     {
-        var connection = await CreateTcpTunnelDeviceConnectionAsync();
-        var tunnel = connection.CreateTcpTunnel();
-        ushort localPort = 0;
-        var task = tunnel.OpenAsync("http", localPort);
-        tunnel.Stop();
-        Exception ex = await Record.ExceptionAsync(async () => await task);
-        Assert.IsType<NabtoException>(ex);
-        Assert.Equal(NabtoErrorCode.Stopped, ((NabtoException)ex).Error);
+        await using var connection = await CreateTcpTunnelDeviceConnectionAsync();
+        var tunnel = await connection.OpenTcpTunnelAsync("http");
+        tunnel.Dispose();
+        using var socket = new TcpClient();
+        await Assert.ThrowsAsync<SocketException>(() => socket.ConnectAsync(IPAddress.Loopback, tunnel.LocalPort));
     }
 
+    [Fact]
+    public async Task CancelOpen()
+    {
+        await using var connection = await CreateTcpTunnelDeviceConnectionAsync();
+        using var cts = new CancellationTokenSource();
+        var open = connection.OpenTcpTunnelAsync("http", cancellationToken: cts.Token);
+        cts.Cancel();
+        // The open may finish before the cancellation reaches it.
+        try
+        {
+            await using var tunnel = await open;
+        }
+        catch (OperationCanceledException e)
+        {
+            Assert.Equal(cts.Token, e.CancellationToken);
+        }
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => connection.OpenTcpTunnelAsync("http", cancellationToken: new CancellationToken(true)));
+    }
 }

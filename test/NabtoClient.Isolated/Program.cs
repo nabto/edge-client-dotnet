@@ -252,12 +252,11 @@ static class Scenarios
     {
         var client = NabtoClient.Create();
         var connection = await ConnectAsync(client);
-        var tunnel = connection.CreateTcpTunnel();
-        // A request and a stream open in flight when the client is freed.
+        // A request, a stream open and a tunnel open in flight when the client is freed.
         var request = connection.CoapAsync(CoapMethod.Get, "/hello-world");
         var stream = connection.OpenStreamAsync(42);
+        var tunnel = connection.OpenTcpTunnelAsync("http");
         client.Dispose();
-        tunnel.Dispose();
         connection.Dispose();
         try
         {
@@ -272,6 +271,16 @@ static class Scenarios
         try
         {
             (await stream).Dispose();
+        }
+        catch (NabtoException)
+        {
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+        try
+        {
+            (await tunnel).Dispose();
         }
         catch (NabtoException)
         {
@@ -294,7 +303,7 @@ static class Scenarios
         var client = NabtoClient.Create();
         var connection = await ConnectAsync(client);
         _ = connection.OpenStreamAsync(42).ContinueWith(t => t.Exception, TaskScheduler.Default);
-        connection.CreateTcpTunnel();
+        _ = connection.OpenTcpTunnelAsync("http").ContinueWith(t => t.Exception, TaskScheduler.Default);
         _ = connection.CoapAsync(CoapMethod.Get, "/hello-world").ContinueWith(t => t.Exception, TaskScheduler.Default);
     }
 

@@ -132,11 +132,8 @@ class Program
                     //var response = await coapRequest.ExecuteAsync();
 
 
-                    var tunnel = connection.CreateTcpTunnel();
-
-                    ushort localPort = 0;
-                    await tunnel.OpenAsync("http", localPort);
-                    ushort boundPort = tunnel.GetLocalPort();
+                    await using var tunnel = await connection.OpenTcpTunnelAsync("http");
+                    ushort boundPort = tunnel.LocalPort;
                     using (HttpClient httpClient = new HttpClient())
                     {
 
