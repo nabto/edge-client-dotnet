@@ -74,7 +74,7 @@ public class RegressionTest
     [Trait("Regression", "B5")]
     public async Task CoapRequestKeepsItsConnectionAlive()
     {
-        using var client = INabtoClient.Create();
+        using var client = NabtoClient.Create();
         var request = await CreateRequestOnDroppedConnectionAsync(client);
         // Give the garbage collector every chance to collect and finalize the connection. Without the
         // fix it does, which stops the connection, and the request fails with STOPPED. With the fix
@@ -127,7 +127,7 @@ public class RegressionTest
     [Trait("Regression", "B8")]
     public async Task ConnectionEventsContinueAfterHandlerThrows()
     {
-        using var client = INabtoClient.Create();
+        using var client = NabtoClient.Create();
         using var connection = client.CreateConnection();
         connection.SetOptions(TestDevices.GetCoapDevice().GetConnectOptions());
         connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
@@ -153,7 +153,7 @@ public class RegressionTest
     [Trait("Regression", "B10")]
     public async Task EmptyCoapPayload()
     {
-        using var client = INabtoClient.Create();
+        using var client = NabtoClient.Create();
         using var connection = await ConnectAsync(client, TestDevices.GetCoapDevice());
         using var request = connection.CreateCoapRequest("GET", "/hello-world");
         request.SetRequestPayload(CoapContentFormat.TEXT_PLAIN, Array.Empty<byte>());
@@ -180,7 +180,7 @@ public class RegressionTest
     public async Task NegativeReadSizeIsRejected()
     {
         // A negative size reached the SDK as a huge unsigned buffer size, with a 1 byte buffer.
-        using var client = INabtoClient.Create();
+        using var client = NabtoClient.Create();
         using var connection = client.CreateConnection();
         using var stream = connection.CreateStream();
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => stream.ReadSomeAsync(-1));
@@ -200,8 +200,7 @@ public class RegressionTest
     public async Task LoggerOnlyReceivesEnabledLevels()
     {
         var logger = new RecordingLogger(LogLevel.Warning);
-        using var client = INabtoClient.Create();
-        client.SetLogger(logger);
+        using var client = NabtoClient.Create(new NabtoClientOptions { LoggerFactory = new TestLoggerFactory(logger) });
         using var connection = await ConnectAsync(client, TestDevices.GetCoapDevice());
         await connection.CloseAsync();
         Assert.Equal(0, logger.DisabledLevelCalls);
@@ -213,8 +212,7 @@ public class RegressionTest
     {
         // An operation on a stopped client logs at debug level when it ends; a throwing logger
         // must not keep it from ending with STOPPED.
-        using var client = INabtoClient.Create();
-        client.SetLogger(new ThrowingLogger());
+        using var client = NabtoClient.Create(new NabtoClientOptions { LoggerFactory = new TestLoggerFactory(new ThrowingLogger()) });
         using var connection = client.CreateConnection();
         connection.SetOptions(TestDevices.GetCoapDevice().GetConnectOptions());
         connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
@@ -228,7 +226,7 @@ public class RegressionTest
     public void InvalidArgumentHasAMessage()
     {
         // INVALID_ARGUMENT became an ArgumentException without a message or the SDK error.
-        using var client = INabtoClient.Create();
+        using var client = NabtoClient.Create();
         using var connection = client.CreateConnection();
         var ex = Assert.Throws<ArgumentException>(() => connection.SetOptions("Invalid json"));
         Assert.False(string.IsNullOrWhiteSpace(ex.Message));
@@ -298,7 +296,7 @@ public class LeakRegressionTest
     {
         LiveNativeObjectsAssert.CollectGarbage();
         var baseline = LiveNativeObjects.Handles;
-        using (var client = INabtoClient.Create())
+        using (var client = NabtoClient.Create())
         {
             using var connection = client.CreateConnection();
             connection.SetOptions(TestDevices.GetCoapDevice().GetConnectOptions());
@@ -320,7 +318,7 @@ public class LeakRegressionTest
     {
         LiveNativeObjectsAssert.CollectGarbage();
         var baseline = LiveNativeObjects.MemoryBlocks;
-        using (var client = INabtoClient.Create())
+        using (var client = NabtoClient.Create())
         {
             using var connection = client.CreateConnection();
             connection.SetOptions(TestDevices.GetStreamDevice().GetConnectOptions());

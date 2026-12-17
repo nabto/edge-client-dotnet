@@ -2,7 +2,7 @@ namespace Nabto.Edge.Client.Impl;
 using Nabto.Edge.Client.Impl.Interop;
 
 /// <inheritdoc />
-public class CoapRequestImpl : Nabto.Edge.Client.ICoapRequest
+internal sealed class CoapRequestImpl : Nabto.Edge.Client.ICoapRequest
 {
 
     private readonly CoapHandle _handle;
@@ -105,7 +105,7 @@ public class CoapRequestImpl : Nabto.Edge.Client.ICoapRequest
     }
 
     /// <summary>Frees the request; freeing stops it. Calls on other threads keep it alive until they return.</summary>
-    protected virtual void Dispose(bool disposing)
+    private void Dispose(bool disposing)
     {
         _disposed = true;
         _handle.Dispose();

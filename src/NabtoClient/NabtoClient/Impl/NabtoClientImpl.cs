@@ -5,18 +5,34 @@ using System.Runtime.InteropServices;
 namespace Nabto.Edge.Client.Impl;
 using Nabto.Edge.Client.Impl.Interop;
 
-/// <inheritdoc/>
-public class NabtoClientImpl : Nabto.Edge.Client.INabtoClient
+internal sealed class NabtoClientImpl : Nabto.Edge.Client.INabtoClient
 {
     private readonly ClientHandle _handle;
 
+    /// <summary>The wrapper's own logger.</summary>
     internal ILogger? Logger { get; private set; }
+
+    /// <summary>The logger of the SDK's messages.</summary>
+    private ILogger? SdkLogger { get; set; }
 
     internal bool _disposed;
 
-    internal static NabtoClientImpl Create()
+    internal static NabtoClientImpl Create(NabtoClientOptions options)
     {
-        return new NabtoClientImpl(NabtoHandle.Wrap<ClientHandle>(NativeMethods.nabto_client_new(), "NabtoClient"));
+        var client = new NabtoClientImpl(NabtoHandle.Wrap<ClientHandle>(NativeMethods.nabto_client_new(), "NabtoClient"));
+        if (options.LoggerFactory is { } factory)
+        {
+            try
+            {
+                client.SetLoggers(factory.CreateLogger(NabtoClient.SdkLogCategory), factory.CreateLogger(NabtoClient.LogCategory));
+            }
+            catch
+            {
+                client.Dispose();
+                throw;
+            }
+        }
+        return client;
     }
 
     private NabtoClientImpl(ClientHandle handle)
@@ -63,16 +79,7 @@ public class NabtoClientImpl : Nabto.Edge.Client.INabtoClient
     }
 
     /// <inheritdoc/>
-    public IntPtr GetHandle()
-    {
-        return Handle.DangerousGetHandle();
-    }
-
-    /// <inheritdoc/>
-    public unsafe string GetVersion()
-    {
-        return Utf8.FromSdk(NativeMethods.nabto_client_version());
-    }
+    public unsafe string SdkVersion => Utf8.FromSdk(NativeMethods.nabto_client_version());
 
     /// <inheritdoc/>
     public unsafe string CreatePrivateKey()
@@ -138,7 +145,7 @@ public class NabtoClientImpl : Nabto.Edge.Client.INabtoClient
     {
         try
         {
-            if (GCHandle.FromIntPtr(userData).Target is not NabtoClientImpl client || client.Logger is not { } logger)
+            if (GCHandle.FromIntPtr(userData).Target is not NabtoClientImpl client || client.SdkLogger is not { } logger)
             {
                 return;
             }
@@ -158,13 +165,20 @@ public class NabtoClientImpl : Nabto.Edge.Client.INabtoClient
     }
 
     /// <inheritdoc/>
-    public unsafe void SetLogger(ILogger logger)
+    [Obsolete("Use NabtoClientOptions.LoggerFactory with NabtoClient.Create. SetLogger will be removed in a later version.")]
+    public void SetLogger(ILogger logger)
     {
-        int ec = NativeMethods.nabto_client_set_log_level(Handle, SdkLogLevel(logger));
+        SetLoggers(logger, logger);
+    }
+
+    private unsafe void SetLoggers(ILogger sdkLogger, ILogger logger)
+    {
+        int ec = NativeMethods.nabto_client_set_log_level(Handle, SdkLogLevel(sdkLogger));
         if (ec != ErrorCodes.Ok)
         {
             throw NabtoExceptionFactory.Create(ec);
         }
+        SdkLogger = sdkLogger;
         Logger = logger;
         if (_handle.LogCallbackData == null)
         {

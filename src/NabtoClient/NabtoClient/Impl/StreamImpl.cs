@@ -52,7 +52,7 @@ internal sealed class NativeStreamBuffer
 }
 
 /// <inheritdoc/>
-public class StreamImpl : Nabto.Edge.Client.IStream
+internal sealed class StreamImpl : Nabto.Edge.Client.IStream
 {
 
     private readonly StreamHandle _handle;
@@ -76,12 +76,6 @@ public class StreamImpl : Nabto.Edge.Client.IStream
             }
             return _handle;
         }
-    }
-
-    /// <summary>Takes ownership of a native stream. Kept for compatibility; use <see cref="IConnection.CreateStream"/>.</summary>
-    public StreamImpl(Nabto.Edge.Client.Impl.NabtoClientImpl client, Nabto.Edge.Client.Impl.ConnectionImpl connection, IntPtr handle)
-        : this(client, connection, NabtoHandle.Wrap<StreamHandle>(handle, "Stream"))
-    {
     }
 
     private StreamImpl(Nabto.Edge.Client.Impl.NabtoClientImpl client, Nabto.Edge.Client.Impl.ConnectionImpl connection, StreamHandle handle)
@@ -177,7 +171,7 @@ public class StreamImpl : Nabto.Edge.Client.IStream
     /// Stops and frees the stream. Safe to call more than once and from several threads at once:
     /// calls running on other threads keep the native object alive until they return.
     /// </summary>
-    protected void Dispose(bool disposing)
+    private void Dispose(bool disposing)
     {
         if (_disposed)
         {

@@ -6,10 +6,10 @@ namespace Nabto.Edge.Client.Tests;
 public class NabtoClientTest
 {
     [Fact]
-    public void GetVersion()
+    public void SdkVersion()
     {
-        var client = INabtoClient.Create();
-        var version = client.GetVersion();
+        var client = NabtoClient.Create();
+        var version = client.SdkVersion;
         Assert.True(version.Length > 1);
     }
 
@@ -18,7 +18,7 @@ public class NabtoClientTest
     {
         for (int i = 0; i < 100; i++)
         {
-            var client = INabtoClient.Create();
+            var client = NabtoClient.Create();
         }
     }
 
@@ -42,17 +42,35 @@ public class NabtoClientTest
     [Fact]
     public async Task LogMessagesHaveModule()
     {
-        var logger = new CapturingLogger();
-        var client = INabtoClient.Create();
-        client.SetLogger(logger);
-        var connection = client.CreateConnection();
+        var sdkLogger = new CapturingLogger();
+        var factory = new TestLoggerFactory(category => category == NabtoClient.SdkLogCategory ? sdkLogger : new CapturingLogger());
+        using var client = NabtoClient.Create(new NabtoClientOptions { LoggerFactory = factory });
+        using var connection = client.CreateConnection();
         connection.SetOptions(TestDevices.GetCoapDevice().GetConnectOptions());
         connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
         await connection.ConnectAsync();
         await connection.CloseAsync();
 
-        Assert.NotEmpty(logger.Entries);
+        Assert.Equal(new[] { NabtoClient.SdkLogCategory, NabtoClient.LogCategory }, factory.Categories.OrderByDescending(c => c.Length));
+        Assert.NotEmpty(sdkLogger.Entries);
+        Assert.Contains(sdkLogger.Entries, e => e.State.TryGetValue("Module", out var m) && !string.IsNullOrEmpty(m as string));
+        Assert.All(sdkLogger.Entries, e => Assert.Equal($"[{e.State["Module"]}] {e.State["Message"]}", e.Message));
+    }
+
+    [Fact]
+    public async Task SetLoggerReceivesSdkMessages()
+    {
+        var logger = new CapturingLogger();
+        using var client = NabtoClient.Create();
+#pragma warning disable CS0618 // SetLogger is obsolete, and kept for one release.
+        client.SetLogger(logger);
+#pragma warning restore CS0618
+        using var connection = client.CreateConnection();
+        connection.SetOptions(TestDevices.GetCoapDevice().GetConnectOptions());
+        connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
+        await connection.ConnectAsync();
+        await connection.CloseAsync();
+
         Assert.Contains(logger.Entries, e => e.State.TryGetValue("Module", out var m) && !string.IsNullOrEmpty(m as string));
-        Assert.All(logger.Entries, e => Assert.Equal($"[{e.State["Module"]}] {e.State["Message"]}", e.Message));
     }
 }

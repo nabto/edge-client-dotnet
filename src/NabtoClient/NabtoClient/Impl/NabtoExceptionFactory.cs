@@ -1,6 +1,6 @@
 namespace Nabto.Edge.Client.Impl;
 
-internal class NabtoExceptionFactory
+internal static class NabtoExceptionFactory
 {
     internal static Exception Create(int ec)
     {

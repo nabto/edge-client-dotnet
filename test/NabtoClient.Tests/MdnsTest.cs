@@ -9,7 +9,7 @@ public class MdnsTest
     [Fact]
     public void TestMdnsScannerAddHandler()
     {
-        var client = Nabto.Edge.Client.INabtoClient.Create();
+        var client = Nabto.Edge.Client.NabtoClient.Create();
         var mdnsScanner = client.CreateMdnsScanner();
 
         IMdnsScanner.ResultHandler handler = (MdnsResult result) => { };
@@ -22,7 +22,7 @@ public class MdnsTest
     [Fact]
     public void TestMdnsScannerSetHandlerToNull()
     {
-        var client = Nabto.Edge.Client.INabtoClient.Create();
+        var client = Nabto.Edge.Client.NabtoClient.Create();
         var mdnsScanner = client.CreateMdnsScanner();
 
         IMdnsScanner.ResultHandler handler = (MdnsResult result) => { };
@@ -36,7 +36,7 @@ public class MdnsTest
     [Fact]
     public void TestDisposeMdnsScanner()
     {
-        var client = Nabto.Edge.Client.INabtoClient.Create();
+        var client = Nabto.Edge.Client.NabtoClient.Create();
         var mdnsScanner = client.CreateMdnsScanner();
 
         IMdnsScanner.ResultHandler handler = (MdnsResult result) => { };
@@ -55,7 +55,7 @@ public class MdnsTest
         {
             return;
         }
-        var client = Nabto.Edge.Client.INabtoClient.Create();
+        var client = Nabto.Edge.Client.NabtoClient.Create();
         using var testDevice = new TestDeviceRunner();
         var mdnsScanner = client.CreateMdnsScanner();
 

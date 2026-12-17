@@ -6,7 +6,7 @@ namespace Nabto.Edge.Client.Impl;
 using Nabto.Edge.Client.Impl.Interop;
 
 /// <inheritdoc />
-public class ConnectionImpl : Nabto.Edge.Client.IConnection
+internal sealed class ConnectionImpl : Nabto.Edge.Client.IConnection
 {
 
     private readonly ConnectionHandle _handle;
@@ -45,12 +45,6 @@ public class ConnectionImpl : Nabto.Edge.Client.IConnection
         return new ConnectionImpl(client, handle);
     }
 
-    /// <summary>Takes ownership of a native connection. Kept for compatibility; use <see cref="INabtoClient.CreateConnection"/>.</summary>
-    public ConnectionImpl(Nabto.Edge.Client.Impl.NabtoClientImpl client, IntPtr handle)
-        : this(client, NabtoHandle.Wrap<ConnectionHandle>(handle, "Connection"))
-    {
-    }
-
     private ConnectionImpl(Nabto.Edge.Client.Impl.NabtoClientImpl client, ConnectionHandle handle)
     {
         _client = client;
@@ -58,8 +52,7 @@ public class ConnectionImpl : Nabto.Edge.Client.IConnection
         _connectionEventsListener = new ConnectionEventsListenerImpl(this, client);
     }
 
-    /// <inheritdoc />
-    public void DispatchConnectionEvent(Nabto.Edge.Client.IConnection.ConnectionEvent e)
+    internal void DispatchConnectionEvent(Nabto.Edge.Client.IConnection.ConnectionEvent e)
     {
         ConnectionEventHandlers?.Invoke(e);
     }
@@ -232,12 +225,6 @@ public class ConnectionImpl : Nabto.Edge.Client.IConnection
             AssertSelfIsAlive();
             return _handle;
         }
-    }
-
-    /// <inheritdoc />
-    public IntPtr GetHandle()
-    {
-        return Handle.DangerousGetHandle();
     }
 
     /// <summary>

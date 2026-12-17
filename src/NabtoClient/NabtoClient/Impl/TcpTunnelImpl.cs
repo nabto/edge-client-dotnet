@@ -4,7 +4,7 @@ namespace Nabto.Edge.Client.Impl;
 using Nabto.Edge.Client.Impl.Interop;
 
 /// <inheritdoc/>
-public class TcpTunnelImpl : Nabto.Edge.Client.ITcpTunnel
+internal sealed class TcpTunnelImpl : Nabto.Edge.Client.ITcpTunnel
 {
 
     private readonly TcpTunnelHandle _handle;

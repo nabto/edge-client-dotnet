@@ -227,7 +227,7 @@ public class TestDeviceRunner : IDisposable
 
     public void WriteKey(string keysDir)
     {
-        var client = INabtoClient.Create();
+        var client = NabtoClient.Create();
         string privateKey = client.CreatePrivateKey();
         var sw = new StreamWriter(Path.Combine(keysDir, "device.key"));
         sw.Write(privateKey);

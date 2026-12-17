@@ -10,7 +10,7 @@ public class ClientStopTest
 
     private static async Task<(INabtoClient, IConnection)> ConnectAsync(TestDevice device)
     {
-        var client = INabtoClient.Create();
+        var client = NabtoClient.Create();
         var connection = client.CreateConnection();
         connection.SetOptions(device.GetConnectOptions());
         connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
@@ -27,7 +27,7 @@ public class ClientStopTest
     [Fact(Timeout = Timeout)]
     public async Task ConnectAfterStop()
     {
-        var client = INabtoClient.Create();
+        var client = NabtoClient.Create();
         var connection = client.CreateConnection();
         connection.SetOptions(TestDevices.GetCoapDevice().GetConnectOptions());
         connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
@@ -83,7 +83,7 @@ public class ClientStopTest
     [Fact(Timeout = Timeout)]
     public async Task PendingConnectIsStopped()
     {
-        var client = INabtoClient.Create();
+        var client = NabtoClient.Create();
         var connection = client.CreateConnection();
         var waitingForAttach = new TaskCompletionSource();
         connection.ConnectionEventHandlers += e => { if (e == IConnection.ConnectionEvent.WaitingForAttach) { waitingForAttach.TrySetResult(); } };
@@ -112,7 +112,7 @@ public class ClientStopTest
     [Fact(Timeout = Timeout)]
     public async Task PendingConnectIsStoppedByDispose()
     {
-        var client = INabtoClient.Create();
+        var client = NabtoClient.Create();
         var connection = client.CreateConnection();
         var waitingForAttach = new TaskCompletionSource();
         connection.ConnectionEventHandlers += e => { if (e == IConnection.ConnectionEvent.WaitingForAttach) { waitingForAttach.TrySetResult(); } };
@@ -150,7 +150,7 @@ public class ClientStopTest
     [Fact]
     public void StopTwice()
     {
-        var client = INabtoClient.Create();
+        var client = NabtoClient.Create();
         client.Stop();
         client.Stop();
         client.Dispose();

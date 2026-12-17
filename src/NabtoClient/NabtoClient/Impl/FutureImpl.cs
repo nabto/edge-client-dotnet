@@ -4,7 +4,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Nabto.Edge.Client.Impl.Interop;
 
-class FutureImpl : IDisposable, IAsyncDisposable
+internal sealed class FutureImpl : IDisposable, IAsyncDisposable
 {
 
     private readonly FutureHandle _handle;

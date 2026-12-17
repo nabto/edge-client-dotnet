@@ -8,7 +8,7 @@ using Nabto.Edge.Client.Impl.Interop;
 /// Reads a connection's events and passes them to its ConnectionEventHandlers. Holds the connection
 /// weakly, so it does not keep an unused connection alive.
 /// </summary>
-internal class ConnectionEventsListenerImpl : IDisposable, IAsyncDisposable
+internal sealed class ConnectionEventsListenerImpl : IDisposable, IAsyncDisposable
 {
     private static readonly int s_connected = NativeMethods.NABTO_CLIENT_CONNECTION_EVENT_CONNECTED_value();
     private static readonly int s_closed = NativeMethods.NABTO_CLIENT_CONNECTION_EVENT_CLOSED_value();

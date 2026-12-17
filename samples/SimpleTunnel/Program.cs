@@ -14,12 +14,9 @@ class Program
     public static async Task Main(string[] args)
     {
 
-        var client = INabtoClient.Create();
-
         //using var loggerFactory = LoggerFactory.Create (builder => builder.AddConsole().AddDebug().SetMinimumLevel(LogLevel.Trace));
         using var loggerFactory = LoggerFactory.Create(builder => builder.AddConsole());
-        var logger = loggerFactory.CreateLogger<INabtoClient>();
-        client.SetLogger(logger);
+        var client = NabtoClient.Create(new NabtoClientOptions { LoggerFactory = loggerFactory });
 
         var productIdOption = new Option<string?>(
             name: "-p",
