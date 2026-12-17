@@ -2,7 +2,7 @@ namespace Nabto.Edge.Client;
 
 /// <summary>
 /// The options of a connection. They are passed to <see cref="INabtoClient.CreateConnection"/> and
-/// can be changed with <see cref="INabtoConnection.UpdateOptions"/> before the connection is
+/// can be changed with <see cref="INabtoConnection.UpdateOptions(ConnectionOptions)"/> before the connection is
 /// connected. Options which are null are not set.
 /// </summary>
 public sealed record ConnectionOptions
