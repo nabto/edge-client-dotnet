@@ -17,7 +17,7 @@ public class LocalAllowAllIamFixture : IAsyncLifetime, IDisposable
 
     public LocalAllowAllIamFixture()
     {
-        _client = Nabto.Edge.Client.INabtoClient.Create();
+        _client = Nabto.Edge.Client.NabtoClient.Create();
         _privateKey = _client.CreatePrivateKey();
         _connection = CreateConnection();
     }

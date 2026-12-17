@@ -62,7 +62,7 @@ static class Scenarios
     // wrapper reads a stale or freed result: the scenario crashes or never sees the new device.
     public static async Task MdnsResultAfterCompaction()
     {
-        using var client = INabtoClient.Create();
+        using var client = NabtoClient.Create();
         using var scanner = client.CreateMdnsScanner();
         var results = Channel.CreateUnbounded<MdnsResult>();
         scanner.Handlers += r => results.Writer.TryWrite(r);
@@ -116,7 +116,7 @@ static class Scenarios
     // B6: the mDNS loop is async void, so an exception from a result handler ends the process.
     public static async Task MdnsHandlerThrows()
     {
-        using var client = INabtoClient.Create();
+        using var client = NabtoClient.Create();
         using var scanner = client.CreateMdnsScanner();
         var thrown = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         scanner.Handlers += r =>
@@ -139,8 +139,7 @@ static class Scenarios
     // B7: an exception from the logger crosses into native code, which terminates the process.
     public static async Task LoggerThrows()
     {
-        using var client = INabtoClient.Create();
-        client.SetLogger(new ThrowingLogger());
+        using var client = NabtoClient.Create(new NabtoClientOptions { LoggerFactory = new ThrowingLoggerFactory() });
         using var connection = await ConnectAsync(client);
         using var request = connection.CreateCoapRequest("GET", "/hello-world");
         var response = await request.ExecuteAsync();
@@ -155,7 +154,7 @@ static class Scenarios
     // nabto_client_string_free. On Windows that is a different allocator than the SDK's.
     public static void GetOptionsRepeated(int count)
     {
-        using var client = INabtoClient.Create();
+        using var client = NabtoClient.Create();
         using var connection = client.CreateConnection();
         connection.SetOptions(new ConnectionOptions { ProductId = "pr-12345678", DeviceId = "de-12345678" });
         for (int i = 0; i < count; i++)
@@ -174,7 +173,7 @@ static class Scenarios
     // use it frees the native connection more than once, or while it is being used.
     public static async Task ConcurrentDispose(int rounds)
     {
-        using var client = INabtoClient.Create();
+        using var client = NabtoClient.Create();
         for (int round = 0; round < rounds; round++)
         {
             var connection = await ConnectAsync(client);
@@ -204,7 +203,7 @@ static class Scenarios
     // right after stops the same listener, and can do so while it is being freed.
     public static async Task CloseThenDispose(int rounds)
     {
-        using var client = INabtoClient.Create();
+        using var client = NabtoClient.Create();
         for (int i = 0; i < rounds; i++)
         {
             var connection = await ConnectAsync(client);
@@ -218,7 +217,7 @@ static class Scenarios
     // stream device echoes, so the data read back shows whether the buffer was intact.
     public static async Task WriteDuringCollections(int rounds, int size)
     {
-        using var client = INabtoClient.Create();
+        using var client = NabtoClient.Create();
         using var connection = await ConnectAsync(client);
         using var stream = connection.CreateStream();
         await stream.OpenAsync(42);
@@ -254,7 +253,7 @@ static class Scenarios
     // B3 (withdrawn): guards that any free order is safe, as the SDK documents by its tests.
     public static async Task FreeOrder()
     {
-        var client = INabtoClient.Create();
+        var client = NabtoClient.Create();
         var connection = await ConnectAsync(client);
         var stream = connection.CreateStream();
         var tunnel = connection.CreateTcpTunnel();
@@ -276,11 +275,22 @@ static class Scenarios
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static async Task CreateAndDropAsync()
     {
-        var client = INabtoClient.Create();
+        var client = NabtoClient.Create();
         var connection = await ConnectAsync(client);
         connection.CreateStream();
         connection.CreateTcpTunnel();
         connection.CreateCoapRequest("GET", "/hello-world");
+    }
+
+    private sealed class ThrowingLoggerFactory : ILoggerFactory
+    {
+        public ILogger CreateLogger(string categoryName) => new ThrowingLogger();
+
+        public void AddProvider(ILoggerProvider provider) => throw new NotSupportedException();
+
+        public void Dispose()
+        {
+        }
     }
 
     private sealed class ThrowingLogger : ILogger

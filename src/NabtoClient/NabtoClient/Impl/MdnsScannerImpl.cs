@@ -5,9 +5,9 @@ using System.Text.Json;
 namespace Nabto.Edge.Client.Impl;
 using Nabto.Edge.Client.Impl.Interop;
 
-internal class MdnsResultImpl : Nabto.Edge.Client.MdnsResult
+internal sealed class MdnsResultImpl : Nabto.Edge.Client.MdnsResult
 {
-    public static unsafe MdnsResultImpl Create(IntPtr result)
+    internal static unsafe MdnsResultImpl Create(IntPtr result)
     {
         string serviceInstanceName = Utf8.FromSdk(NativeMethods.nabto_client_mdns_result_get_service_instance_name(result));
         string productId = Utf8.FromSdk(NativeMethods.nabto_client_mdns_result_get_product_id(result));
@@ -37,7 +37,7 @@ internal class MdnsResultImpl : Nabto.Edge.Client.MdnsResult
     }
 }
 
-internal class MdnsScannerImpl : Nabto.Edge.Client.IMdnsScanner
+internal sealed class MdnsScannerImpl : Nabto.Edge.Client.IMdnsScanner
 {
     private readonly Nabto.Edge.Client.Impl.NabtoClientImpl _client;
     private readonly string _subtype;

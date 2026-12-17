@@ -8,7 +8,7 @@ public class CoapTest
     [Fact]
     public async Task GetCoapHelloWorld()
     {
-        var client = INabtoClient.Create();
+        var client = NabtoClient.Create();
 
         var connection = client.CreateConnection();
         var device = TestDevices.GetCoapDevice();
@@ -31,7 +31,7 @@ public class CoapTest
     [Fact]
     public async Task GracefullyHandleDisposeRequestBeforeResponse()
     {
-        var client = INabtoClient.Create();
+        var client = NabtoClient.Create();
         var connection = client.CreateConnection();
         var device = TestDevices.GetCoapDevice();
         connection.SetOptions(device.GetConnectOptions());
@@ -49,7 +49,7 @@ public class CoapTest
     [Fact]
     public async Task GracefullyHandleDisposeConnectionBeforeRequest()
     {
-        var client = INabtoClient.Create();
+        var client = NabtoClient.Create();
 
         // using var loggerFactory = LoggerFactory.Create (builder => builder.AddConsole().AddDebug().SetMinimumLevel(LogLevel.Trace));
         // var logger = loggerFactory.CreateLogger<NabtoClient>();
@@ -72,7 +72,7 @@ public class CoapTest
     [Fact]
     public async Task StopRequest()
     {
-        var client = INabtoClient.Create();
+        var client = NabtoClient.Create();
         var connection = client.CreateConnection();
         var device = TestDevices.GetCoapDevice();
         connection.SetOptions(device.GetConnectOptions());

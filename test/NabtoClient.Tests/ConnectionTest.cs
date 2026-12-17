@@ -12,7 +12,7 @@ public class ConnectionTest
     [Fact]
     public void createDestroyConnection()
     {
-        var client = INabtoClient.Create();
+        var client = NabtoClient.Create();
         for (int i = 0; i < 100; i++)
         {
             var connection = client.CreateConnection();
@@ -22,7 +22,7 @@ public class ConnectionTest
     [Fact]
     public void InvalidFormattedJsonToConnectOptionsThrowsArgumentException()
     {
-        var client = INabtoClient.Create();
+        var client = NabtoClient.Create();
         var connection = client.CreateConnection();
         var ex = Assert.Throws<ArgumentException>(() => connection.SetOptions("Invalid json"));
     }
@@ -30,7 +30,7 @@ public class ConnectionTest
     [Fact]
     public async Task ConnectFails()
     {
-        var client = INabtoClient.Create();
+        var client = NabtoClient.Create();
         var connection = client.CreateConnection();
         var exception = await Assert.ThrowsAsync<NabtoException>(() => connection.ConnectAsync());
         Assert.Equal(NabtoErrorCode.InvalidState, exception.Error);
@@ -39,7 +39,7 @@ public class ConnectionTest
     [Fact]
     public async Task ConnectNoChannelsException()
     {
-        var client = INabtoClient.Create();
+        var client = NabtoClient.Create();
         var device = TestDevices.GetCoapDevice();
         device.DeviceId = "foo";
         var connection = client.CreateConnection();
@@ -52,7 +52,7 @@ public class ConnectionTest
     [Fact]
     public async Task GetConnectionType()
     {
-        var client = INabtoClient.Create();
+        var client = NabtoClient.Create();
 
         // using var loggerFactory = LoggerFactory.Create (builder => builder.AddConsole().AddDebug().SetMinimumLevel(LogLevel.Trace));
         // var logger = loggerFactory.CreateLogger<NabtoClient>();
@@ -79,7 +79,7 @@ public class ConnectionTest
     [Fact]
     public async Task ConnectOk()
     {
-        var client = INabtoClient.Create();
+        var client = NabtoClient.Create();
 
         //using var loggerFactory = LoggerFactory.Create (builder => builder.AddConsole());
         //var logger = loggerFactory.CreateLogger<NabtoClient>();
@@ -97,7 +97,7 @@ public class ConnectionTest
     [Fact]
     public async Task AsyncClose()
     {
-        var client = INabtoClient.Create();
+        var client = NabtoClient.Create();
 
         //using var loggerFactory = LoggerFactory.Create (builder => builder.AddConsole());
         //var logger = loggerFactory.CreateLogger<NabtoClient>();
@@ -116,7 +116,7 @@ public class ConnectionTest
     {
         var connected = new TaskCompletionSource<bool>();
         var closed = new TaskCompletionSource<bool>();
-        var client = INabtoClient.Create();
+        var client = NabtoClient.Create();
         //using var loggerFactory = LoggerFactory.Create (builder => builder.AddConsole().AddDebug().SetMinimumLevel(LogLevel.Trace));
         //var logger = loggerFactory.CreateLogger<NabtoClient>();
         //client.SetLogger(logger);
@@ -142,7 +142,7 @@ public class ConnectionTest
     {
         var connected = new TaskCompletionSource<bool>();
         var closed = new TaskCompletionSource<bool>();
-        var client = INabtoClient.Create();
+        var client = NabtoClient.Create();
         //using var loggerFactory = LoggerFactory.Create (builder => builder.AddConsole().AddDebug().SetMinimumLevel(LogLevel.Trace));
         //var logger = loggerFactory.CreateLogger<NabtoClient>();
         //client.SetLogger(logger);
@@ -159,7 +159,7 @@ public class ConnectionTest
     [Fact]
     public void TestSyncDispose()
     {
-        var client = INabtoClient.Create();
+        var client = NabtoClient.Create();
         using (var connection = client.CreateConnection())
         {
             // todo: use a mock framework and inject the nabto resources as dependencies to actually test; for now just put a breakpoint in the dispose impl 
@@ -170,7 +170,7 @@ public class ConnectionTest
     [Fact]
     public async Task TestAsyncDispose()
     {
-        var client = INabtoClient.Create();
+        var client = NabtoClient.Create();
         await using (var connection = client.CreateConnection())
         {
             // todo: use a mock framework and inject the nabto resources as dependencies to actually test; for now just put a breakpoint in the dispose impl
@@ -181,7 +181,7 @@ public class ConnectionTest
     [Fact]
     public void TestSyncDoubleDisposeOk()
     {
-        var client = INabtoClient.Create();
+        var client = NabtoClient.Create();
         var connection = client.CreateConnection();
 
         connection.Dispose();
@@ -193,7 +193,7 @@ public class ConnectionTest
     [Fact]
     public async void TestAsyncDoubleDisposalOk()
     {
-        var client = INabtoClient.Create();
+        var client = NabtoClient.Create();
         var connection = client.CreateConnection();
 
         await connection.DisposeAsync();
@@ -205,7 +205,7 @@ public class ConnectionTest
     [Fact]
     public async Task GracefullyHandleDisposeClientBeforeConnect()
     {
-        var client = INabtoClient.Create();
+        var client = NabtoClient.Create();
         var connection = client.CreateConnection();
         var device = TestDevices.GetCoapDevice();
         connection.SetOptions(device.GetConnectOptions());
@@ -218,7 +218,7 @@ public class ConnectionTest
     [Fact]
     public async Task GracefullyHandleDisposeClientBeforeCoapRequest()
     {
-        var client = INabtoClient.Create();
+        var client = NabtoClient.Create();
         var connection = client.CreateConnection();
         var device = TestDevices.GetCoapDevice();
         connection.SetOptions(device.GetConnectOptions());
@@ -233,7 +233,7 @@ public class ConnectionTest
     [Fact]
     public void TestGetOptions()
     {
-        var client = INabtoClient.Create();
+        var client = NabtoClient.Create();
         var connection = client.CreateConnection();
         var uid = Guid.NewGuid().ToString();
         connection.SetOptions(new ConnectionOptions { AppName = uid });
@@ -245,7 +245,7 @@ public class ConnectionTest
     public async Task TestConnectNotAttached()
     {
         var waitingForAttach = false;
-        var client = INabtoClient.Create();
+        var client = NabtoClient.Create();
         var connection = client.CreateConnection();
         connection.ConnectionEventHandlers += ((e) =>
         {
@@ -263,7 +263,7 @@ public class ConnectionTest
     public async Task TestConnectWaitingForAttach()
     {
         var waitingForAttach = new TaskCompletionSource<bool>();
-        var client = INabtoClient.Create();
+        var client = NabtoClient.Create();
         var connection = client.CreateConnection();
         connection.ConnectionEventHandlers += ((e) =>
         {
@@ -283,7 +283,7 @@ public class ConnectionTest
     [Fact]
     public async Task TestConnectWaitingForAttachTimeout()
     {
-        var client = INabtoClient.Create();
+        var client = NabtoClient.Create();
         var connection = client.CreateConnection();
         connection.SetOptions(TestDevices.GetNotAttachedDevice().GetConnectOptions());
         connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey(), IgnoreDeviceNotAttached = true, ConnectTimeout = 2000 });
@@ -295,7 +295,7 @@ public class ConnectionTest
     public async Task TestGetDirectCandidatesChannelErrorCode()
     {
         // Direct candidates are not enabled, so the channel is never used.
-        var client = INabtoClient.Create();
+        var client = NabtoClient.Create();
         var connection = client.CreateConnection();
         var device = TestDevices.GetCoapDevice();
         connection.SetOptions(device.GetConnectOptions());
@@ -308,7 +308,7 @@ public class ConnectionTest
     [Fact]
     public void TestGetOptionsAttachAndTimeouts()
     {
-        var client = INabtoClient.Create();
+        var client = NabtoClient.Create();
         var connection = client.CreateConnection();
         connection.SetOptions(new ConnectionOptions { IgnoreDeviceNotAttached = true, ConnectTimeout = 4242, MdnsTimeout = 1234 });
         var options = connection.GetOptions();
@@ -320,7 +320,7 @@ public class ConnectionTest
     [Fact]
     public async Task TestStop()
     {
-        var client = INabtoClient.Create();
+        var client = NabtoClient.Create();
         var connection = client.CreateConnection();
         var device = TestDevices.GetCoapDevice();
         connection.SetOptions(device.GetConnectOptions());

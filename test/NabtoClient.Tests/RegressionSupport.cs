@@ -1,7 +1,9 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.Extensions.Logging;
 using Nabto.Edge.Client.Impl;
 
 namespace Nabto.Edge.Client.Tests;
@@ -149,5 +151,34 @@ public static class IsolatedScenario
         Assert.True(process.ExitCode == 0,
             $"Scenario {scenario} {outcome} (exit code {process.ExitCode}).\nstdout:\n{await stdout}\nstderr:\n{await stderr}");
         return await stdout;
+    }
+}
+
+/// <summary>A logger factory which hands out the given loggers and records the categories asked for.</summary>
+public sealed class TestLoggerFactory : ILoggerFactory
+{
+    private readonly Func<string, ILogger> _create;
+
+    public TestLoggerFactory(ILogger logger) : this(_ => logger)
+    {
+    }
+
+    public TestLoggerFactory(Func<string, ILogger> create)
+    {
+        _create = create;
+    }
+
+    public ConcurrentQueue<string> Categories { get; } = new();
+
+    public ILogger CreateLogger(string categoryName)
+    {
+        Categories.Enqueue(categoryName);
+        return _create(categoryName);
+    }
+
+    public void AddProvider(ILoggerProvider provider) => throw new NotSupportedException();
+
+    public void Dispose()
+    {
     }
 }

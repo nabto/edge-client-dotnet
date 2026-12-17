@@ -2,7 +2,7 @@ namespace Nabto.Edge.Client.Impl;
 using Nabto.Edge.Client.Impl.Interop;
 
 /// <inheritdoc />
-public class CoapResponseImpl : Nabto.Edge.Client.ICoapResponse
+internal sealed class CoapResponseImpl : Nabto.Edge.Client.ICoapResponse
 {
     private CoapRequestImpl _request;
 

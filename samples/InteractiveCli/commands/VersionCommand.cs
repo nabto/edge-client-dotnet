@@ -12,6 +12,6 @@ public class VersionCommand : AbstractCommand
     {
         var client = Nabto.Edge.Client.NabtoClient.Create();
 
-        Console.WriteLine("Nabto Edge Client SDK Version: {0}", client.GetVersion());
+        Console.WriteLine("Nabto Edge Client SDK Version: {0}", client.SdkVersion);
     }
 }

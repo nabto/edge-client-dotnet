@@ -20,11 +20,8 @@ class Program
     public static void Main()
     {
 
-        var client = INabtoClient.Create();
-
         using var loggerFactory = LoggerFactory.Create(builder => builder.AddConsole());
-        var logger = loggerFactory.CreateLogger<INabtoClient>();
-        client.SetLogger(logger);
+        var client = NabtoClient.Create(new NabtoClientOptions { LoggerFactory = loggerFactory });
 
         var mdnsScanner = client.CreateMdnsScanner();
         mdnsScanner.Handlers += HandleMdnsResult;

@@ -18,7 +18,7 @@ public class TestDevicePreflightTest
     [MemberData(nameof(RemoteDevices))]
     public async Task RemoteDeviceIsAttached(string name, TestDevice device)
     {
-        using var client = INabtoClient.Create();
+        using var client = NabtoClient.Create();
         using var connection = client.CreateConnection();
         connection.SetOptions(device.GetConnectOptions());
         connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });

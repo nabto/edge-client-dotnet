@@ -8,7 +8,7 @@ public class StreamTest
 
     private static async Task<Nabto.Edge.Client.IConnection> CreateStreamDeviceConnectionAsync()
     {
-        var client = INabtoClient.Create();
+        var client = NabtoClient.Create();
         // using var loggerFactory = LoggerFactory.Create (builder => builder.AddConsole());
         // var logger = loggerFactory.CreateLogger<NabtoClient>();
         // client.SetLogger(logger);

@@ -1,7 +1,7 @@
 namespace Nabto.Edge.Client.Impl;
 using Nabto.Edge.Client.Impl.Interop;
 
-internal class ListenerImpl
+internal sealed class ListenerImpl
 {
 
     private readonly ListenerHandle _handle;
