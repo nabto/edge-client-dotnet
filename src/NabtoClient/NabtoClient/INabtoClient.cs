@@ -96,12 +96,12 @@ public interface INabtoClient : IDisposable, IAsyncDisposable
     /**
      * <summary>
      * Stop the client. All pending operations (connects, CoAP requests, stream and tunnel operations,
-     * mDNS scans) complete with a <c>NabtoException</c> with error code <c>STOPPED</c>. Operations started
+     * mDNS scans) complete with a <c>NabtoException</c> with error code <see cref="NabtoErrorCode.Stopped"/>. Operations started
      * after the client is stopped, and methods which need the running client (e.g. <c>IConnection.SetOptions</c>),
      * fail the same way. This blocks until all pending callbacks are
      * handled. The client is still disposed with <c>Dispose()</c>, which also stops it.
      * </summary>
-     * <exception cref="NabtoException">Thrown with error code <c>COULD_BLOCK</c> if called from an SDK future callback thread.</exception>
+     * <exception cref="NabtoException">Thrown with error code <see cref="NabtoErrorCode.CouldBlock"/> if called from an SDK future callback thread.</exception>
      */
     public void Stop();
 }

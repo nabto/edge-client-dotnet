@@ -71,11 +71,11 @@ internal sealed class NativeListener<T>
             {
                 _request(_listener.Handle, _future.Handle, _slot);
                 int ec = await _future.WaitAsync().ConfigureAwait(false);
-                if (ec == NabtoClientError.STOPPED)
+                if (ec == ErrorCodes.Stopped)
                 {
                     yield break;
                 }
-                if (ec != NabtoClientError.OK)
+                if (ec != ErrorCodes.Ok)
                 {
                     throw NabtoExceptionFactory.Create(ec);
                 }

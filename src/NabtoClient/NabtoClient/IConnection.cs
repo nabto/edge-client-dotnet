@@ -94,7 +94,7 @@ public class ConnectionOptions
     public bool? ScanLocalConnect { get; set; }
 
     /**
-     * <summary>If the device is not attached to the basestation, keep waiting for it to attach instead of failing the connect with `NOT_ATTACHED`. While waiting, the connection emits the <c>WaitingForAttach</c> event. Use <c>ConnectTimeout</c> to bound the wait.</summary>
+     * <summary>If the device is not attached to the basestation, keep waiting for it to attach instead of failing the connect with <see cref="NabtoErrorCode.NotAttached"/>. While waiting, the connection emits the <c>WaitingForAttach</c> event. Use <c>ConnectTimeout</c> to bound the wait.</summary>
      */
     public bool? IgnoreDeviceNotAttached { get; set; }
 
@@ -196,7 +196,7 @@ public interface IConnection : IDisposable, IAsyncDisposable
     /**
      * <summary>Get the type of this connection.</summary>
      * <exception cref="NabtoException">Thrown with error code `NABTO_CLIENT_EC_NOT_CONNECTED` if the connection is not established.</exception>
-     * <exception cref="NabtoException">Thrown with error code `NABTO_CLIENT_EC_NOT_STOPPED` if the connection or client is stopped or closed.</exception>
+     * <exception cref="NabtoException">Thrown with error code <see cref="NabtoErrorCode.Stopped"/> if the connection or client is stopped or closed.</exception>
      * <returns>The type of this connection.</returns>
      */
     public ConnectionType GetConnectionType();
@@ -243,9 +243,9 @@ public interface IConnection : IDisposable, IAsyncDisposable
      * the identity of the remote device.
      * </summary>
      *
-     * <exception cref="NabtoException">Thrown with error code `INVALID_STATE` if the connection is not established.</exception>     
-     * <exception cref="NabtoException">Thrown with error code `STOPPED` if the connection or the parent client instance are stopped.</exception>     
-     * <exception cref="NabtoException">Thrown with error code `NONE` if no fingerprint is available.</exception>     
+     * <exception cref="NabtoException">Thrown with error code <see cref="NabtoErrorCode.InvalidState"/> if the connection is not established.</exception>     
+     * <exception cref="NabtoException">Thrown with error code <see cref="NabtoErrorCode.Stopped"/> if the connection or the parent client instance are stopped.</exception>     
+     * <exception cref="NabtoException">Thrown with error code <see cref="NabtoErrorCode.None"/> if no fingerprint is available.</exception>     
      * <returns type="string">The fingerprint encoded as hex.</returns>     
      */
     public string GetDeviceFingerprint();
@@ -255,26 +255,26 @@ public interface IConnection : IDisposable, IAsyncDisposable
      * Get the fingerprint of the client public key used for this connection.
      * </summary>
      * <returns>The fingerprint encoded as hex.</returns>
-     * <exception cref="NabtoException">Thrown with error code `INVALID_STATE` if no private key set on connection.</exception>
+     * <exception cref="NabtoException">Thrown with error code <see cref="NabtoErrorCode.InvalidState"/> if no private key set on connection.</exception>
      */
     public string GetClientFingerprint();
 
     /**
      * <summary>Establish this connection asynchronously.</summary>
-     * <exception cref="NabtoException">Thrown with error code `INVALID_STATE` if the connection is missing required options, for instance a valid private key.</exception>
-     * <exception cref="NabtoException">Thrown with error code `TIMEOUT` if the channel to the device was created but the dtls connection to the device timed out.</exception>
-     * <exception cref="NabtoException">Thrown with error code `STOPPED` if the client instance was stopped.</exception>
-     * <exception cref="NabtoException">Thrown with error code `DEVICE_INTERNAL_ERROR` the device encountered an internal error during the dtls connect attempt. This is most likely due to no more connection resources available in the device.</exception>
-     * <exception cref="NabtoException">Thrown with error code `NO_CHANNELS` if all parameters input were accepted but a connection could not be established for some reason. The specific reason can be retrieved using `GetLocalChannelErrorCode()` and `GetRemoteChannelErrorCode()`.</exception>
+     * <exception cref="NabtoException">Thrown with error code <see cref="NabtoErrorCode.InvalidState"/> if the connection is missing required options, for instance a valid private key.</exception>
+     * <exception cref="NabtoException">Thrown with error code <see cref="NabtoErrorCode.Timeout"/> if the channel to the device was created but the dtls connection to the device timed out.</exception>
+     * <exception cref="NabtoException">Thrown with error code <see cref="NabtoErrorCode.Stopped"/> if the client instance was stopped.</exception>
+     * <exception cref="NabtoException">Thrown with error code <see cref="NabtoErrorCode.DeviceInternalError"/> the device encountered an internal error during the dtls connect attempt. This is most likely due to no more connection resources available in the device.</exception>
+     * <exception cref="NabtoException">Thrown with error code <see cref="NabtoErrorCode.NoChannels"/> if all parameters input were accepted but a connection could not be established for some reason. The specific reason can be retrieved using `GetLocalChannelErrorCode()` and `GetRemoteChannelErrorCode()`.</exception>
      * <returns>Task completed when the connect attempt succeeds or fails.</returns>
      */
     public Task ConnectAsync();
 
     /**
      * <summary>Close this connection asynchronously.</summary>
-     * <exception cref="NabtoException">Thrown with error code `OPERATION_IN_PROGRESS` if another close is in progreess.</exception>
-     * <exception cref="NabtoException">Thrown with error code `STOPPED` if the client instance was stopped.</exception>
-     * <exception cref="NabtoException">Thrown with error code `NOT_CONNECTED` if the connection is not established.</exception>
+     * <exception cref="NabtoException">Thrown with error code <see cref="NabtoErrorCode.OperationInProgress"/> if another close is in progreess.</exception>
+     * <exception cref="NabtoException">Thrown with error code <see cref="NabtoErrorCode.Stopped"/> if the client instance was stopped.</exception>
+     * <exception cref="NabtoException">Thrown with error code <see cref="NabtoErrorCode.NotConnected"/> if the connection is not established.</exception>
      * <returns>Task completed when the close succeeds or fails.</returns>
      */
     public Task CloseAsync();
@@ -297,7 +297,7 @@ public interface IConnection : IDisposable, IAsyncDisposable
      * <exception cref="NabtoException">Thrown with error code `NABTO_CLIENT_EC_NOT_CONNECTED` if the connection is not established.</exception>
      * <exception cref="NabtoException">Thrown with error code `NABTO_CLIENT_EC_OPERATION_IN_PROGRESS` if a password authentication request is already in progress on the connection.</exception>
      * <exception cref="NabtoException">Thrown with error code `NABTO_CLIENT_EC_TOO_MANY_REQUESTS` if too many password attempts has been made.</exception>
-     * <exception cref="NabtoException">Thrown with error code `NABTO_CLIENT_EC_STOPPED` if the client or connection is stopped.</exception>
+     * <exception cref="NabtoException">Thrown with error code <see cref="NabtoErrorCode.Stopped"/> if the client or connection is stopped.</exception>
      * <returns>Task completed when the close succeeds or fails.</returns>
      */
     public Task PasswordAuthenticateAsync(string username, string password);
@@ -311,24 +311,24 @@ public interface IConnection : IDisposable, IAsyncDisposable
      * <list type="bullet">
      *   <item>
      *     <description>
-     *       `NONE`: if mDNS discovery was not enabled for the connection.
+     *       <see cref="NabtoErrorCode.None"/>: if mDNS discovery was not enabled for the connection.
      *     </description>
      *   </item>
      *   <item>
      *     <description>
-     *       `NOT_FOUND`: if mDNS was enabled but the device was not found.
+     *       <see cref="NabtoErrorCode.NotFound"/>: if mDNS was enabled but the device was not found.
      *     </description>
      *   </item>
      *   <item>
      *     <description>
-     *       `OPERATION_IN_PROGRESS`: if scanning is still in progress.
+     *       <see cref="NabtoErrorCode.OperationInProgress"/>: if scanning is still in progress.
      *     </description>
      *   </item>
      * </list>
      * </summary>
      * <returns>the local channel error code</returns>
      */
-    public int GetLocalChannelErrorCode();
+    public NabtoErrorCode GetLocalChannelErrorCode();
 
     /**
      * <summary>
@@ -339,62 +339,62 @@ public interface IConnection : IDisposable, IAsyncDisposable
      * <list type="bullet">
      *   <item>
      *     <description>
-     *       `NOT_ATTACHED`: If the target remote device is not attached to the basestation (the device is offline).
+     *       <see cref="NabtoErrorCode.NotAttached"/>: If the target remote device is not attached to the basestation (the device is offline).
      *     </description>
      *   </item>
      *   <item>
      *     <description>
-     *       `TIMEOUT`: If a timeout occured when connecting to the basestation.
+     *       <see cref="NabtoErrorCode.Timeout"/>: If a timeout occured when connecting to the basestation.
      *     </description>
      *   </item>
      *   <item>
      *     <description>
-     *       `FORBIDDEN`: If the basestation request is rejected.
+     *       <see cref="NabtoErrorCode.Forbidden"/>: If the basestation request is rejected.
      *     </description>
      *   </item>
      *   <item>
      *     <description>
-     *       `TOKEN_REJECTED`: If the basestation rejected based on an invalid SCT or JWT.
+     *       <see cref="NabtoErrorCode.TokenRejected"/>: If the basestation rejected based on an invalid SCT or JWT.
      *     </description>
      *   </item>
      *   <item>
      *     <description>
-     *       `DNS`: If the server URL failed to resolve.
+     *       <see cref="NabtoErrorCode.Dns"/>: If the server URL failed to resolve.
      *     </description>
      *   </item>
      *   <item>
      *     <description>
-     *       `UNKNOWN_SERVER_KEY`: If the provided server key was not known by the basestation.
+     *       <see cref="NabtoErrorCode.UnknownServerKey"/>: If the provided server key was not known by the basestation.
      *     </description>
      *   </item>
      *   <item>
      *     <description>
-     *       `UNKNOWN_PRODUCT_ID`: If the provided product ID was not known by the basestation.
+     *       <see cref="NabtoErrorCode.UnknownProductId"/>: If the provided product ID was not known by the basestation.
      *     </description>
      *   </item>
      *   <item>
      *     <description>
-     *       `UNKNOWN_DEVICE_ID`: If the provided device ID was not known by the basestation.
+     *       <see cref="NabtoErrorCode.UnknownDeviceId"/>: If the provided device ID was not known by the basestation.
      *     </description>
      *   </item>
      *   <item>
      *     <description>
-     *       `NONE`: If remote relay was not enabled.
+     *       <see cref="NabtoErrorCode.None"/>: If remote relay was not enabled.
      *     </description>
      *   </item>
      *   <item>
      *     <description>
-     *       `OPERATION_IN_PROGRESS`: if the opening of the channel is still in progress.
+     *       <see cref="NabtoErrorCode.OperationInProgress"/>: if the opening of the channel is still in progress.
      *     </description>
      *   </item>
      *   <item>
      *     <description>
-     *       `INVALID_STATE`:  if required options are missing for the remote connection
+     *       <see cref="NabtoErrorCode.InvalidState"/>:  if required options are missing for the remote connection
      *     </description>
      *   </item>
      *   <item>
      *     <description>
-     *       `CONNECTION_REFUSED`: if the client could not connect to the basestation.
+     *       <see cref="NabtoErrorCode.ConnectionRefused"/>: if the client could not connect to the basestation.
      *     </description>
      *   </item>
      * </list>
@@ -402,7 +402,7 @@ public interface IConnection : IDisposable, IAsyncDisposable
      *
      * <returns>the remote channel error code</returns>
      */
-    public int GetRemoteChannelErrorCode();
+    public NabtoErrorCode GetRemoteChannelErrorCode();
 
     /**
      * <summary>
@@ -411,7 +411,7 @@ public interface IConnection : IDisposable, IAsyncDisposable
      *
      * <returns>the direct candidates channel error code</returns>
      */
-    public int GetDirectCandidatesChannelErrorCode();
+    public NabtoErrorCode GetDirectCandidatesChannelErrorCode();
 
     /**
      * <summary>

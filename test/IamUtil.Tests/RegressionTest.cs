@@ -115,9 +115,9 @@ internal sealed class FakeConnection : IConnection
     public Task CloseAsync() => throw new NotImplementedException();
     public void Stop() => throw new NotImplementedException();
     public Task PasswordAuthenticateAsync(string username, string password) => throw new NotImplementedException();
-    public int GetLocalChannelErrorCode() => throw new NotImplementedException();
-    public int GetRemoteChannelErrorCode() => throw new NotImplementedException();
-    public int GetDirectCandidatesChannelErrorCode() => throw new NotImplementedException();
+    public NabtoErrorCode GetLocalChannelErrorCode() => throw new NotImplementedException();
+    public NabtoErrorCode GetRemoteChannelErrorCode() => throw new NotImplementedException();
+    public NabtoErrorCode GetDirectCandidatesChannelErrorCode() => throw new NotImplementedException();
     public IStream CreateStream() => throw new NotImplementedException();
     public ITcpTunnel CreateTcpTunnel() => throw new NotImplementedException();
     public void Dispose() { }
@@ -154,6 +154,6 @@ internal sealed class FakeCoapResponse : ICoapResponse
     }
 
     public ushort GetResponseStatusCode() => _statusCode;
-    public ushort GetResponseContentFormat() => _contentFormat ?? throw new NabtoException(NabtoClientError.NO_DATA);
-    public byte[] GetResponsePayload() => _payload ?? throw new NabtoException(NabtoClientError.NO_DATA);
+    public ushort GetResponseContentFormat() => _contentFormat ?? throw new NabtoException(NabtoErrorCode.NoData);
+    public byte[] GetResponsePayload() => _payload ?? throw new NabtoException(NabtoErrorCode.NoData);
 }

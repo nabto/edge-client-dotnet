@@ -55,7 +55,7 @@ internal class Pairing
         }
         catch (NabtoException e)
         {
-            if (e.ErrorCode == NabtoClientError.UNAUTHORIZED)
+            if (e.Error == NabtoErrorCode.Unauthorized)
             {
                 throw new IamException(IamError.AUTHENTICATION_ERROR);
             }
@@ -75,7 +75,7 @@ internal class Pairing
         }
         catch (NabtoException e)
         {
-            if (e.ErrorCode == NabtoClientError.UNAUTHORIZED)
+            if (e.Error == NabtoErrorCode.Unauthorized)
             {
                 throw new IamException(IamError.AUTHENTICATION_ERROR);
             }

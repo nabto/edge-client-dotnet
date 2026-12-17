@@ -26,11 +26,11 @@ internal class ConnectionEventsListenerImpl : IDisposable, IAsyncDisposable
 
         var listener = new NativeListener<int>(client, sizeof(int), RequestEvent, slot => Marshal.ReadInt32(slot));
         int ec = NativeMethods.nabto_client_connection_events_init_listener(connection.Handle, listener.Handle);
-        if (ec != NabtoClientError.OK)
+        if (ec != ErrorCodes.Ok)
         {
             // For example STOPPED when the client is stopped. The connection then gets no events.
             listener.Dispose();
-            client.Logger?.LogWarning("Connection events are not available: {Error}", NabtoClientError.GetErrorString(ec));
+            client.Logger?.LogWarning("Connection events are not available: {Error}", ErrorCodes.Name(ec));
             return;
         }
         _listener = listener;

@@ -33,9 +33,9 @@ public interface ICoapRequest : IDisposable, IAsyncDisposable
      * <returns>
      *     Task which completes with a CoapResponse when the async operation completes
      * </returns>
-     * <exception cref="NabtoException">Thrown with error code `TIMEOUT` if the request timed out.</exception>
-     * <exception cref="NabtoException">Thrown with error code `STOPPED` if the coap request or a parent object is stopped.</exception>
-     * <exception cref="NabtoException">Thrown with error code `NOT_CONNECTED` if the connection is not established yet.</exception>
+     * <exception cref="NabtoException">Thrown with error code <see cref="NabtoErrorCode.Timeout"/> if the request timed out.</exception>
+     * <exception cref="NabtoException">Thrown with error code <see cref="NabtoErrorCode.Stopped"/> if the coap request or a parent object is stopped.</exception>
+     * <exception cref="NabtoException">Thrown with error code <see cref="NabtoErrorCode.NotConnected"/> if the connection is not established yet.</exception>
      */
     public Task<ICoapResponse> ExecuteAsync();
 

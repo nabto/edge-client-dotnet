@@ -86,7 +86,7 @@ class FutureImpl : IDisposable, IAsyncDisposable
         _gcHandle = handle;
 
         int ec = NativeMethods.nabto_client_future_set_callback2(_handle, &CallbackHandler, GCHandle.ToIntPtr(handle));
-        if (ec != NabtoClientError.OK)
+        if (ec != ErrorCodes.Ok)
         {
             // No callback will come: STOPPED, because the client is stopped or being stopped. The
             // operation may still be running in the SDK, though, and write to its output memory
@@ -95,12 +95,12 @@ class FutureImpl : IDisposable, IAsyncDisposable
             // bounded, so an operation which is never resolved can't hang the caller.
             var started = System.Diagnostics.Stopwatch.StartNew();
             int resolved = NativeMethods.nabto_client_future_timed_wait(_handle, 10000);
-            HandleCallback(resolved == NabtoClientError.FUTURE_NOT_RESOLVED ? ec : resolved);
+            HandleCallback(resolved == ErrorCodes.FutureNotResolved ? ec : resolved);
             // Only after the future is completed: a throwing logger must not skip that.
             try
             {
                 _client.Logger?.LogDebug("set_callback2 returned {Error}; the future resolved with {Resolved} after {Milliseconds} ms",
-                    NabtoClientError.GetErrorString(ec), NabtoClientError.GetErrorString(resolved), started.ElapsedMilliseconds);
+                    ErrorCodes.Name(ec), ErrorCodes.Name(resolved), started.ElapsedMilliseconds);
             }
             catch
             {

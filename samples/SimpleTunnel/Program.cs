@@ -66,23 +66,23 @@ class Program
             }
             catch (NabtoException ex)
             {
-                if (ex.ErrorCode == NabtoClientError.NO_CHANNELS)
+                if (ex.Error == NabtoErrorCode.NoChannels)
                 {
-                    int localError = connection.GetLocalChannelErrorCode();
-                    int remoteError = connection.GetRemoteChannelErrorCode();
-                    if (remoteError != NabtoClientError.NONE)
+                    var localError = connection.GetLocalChannelErrorCode();
+                    var remoteError = connection.GetRemoteChannelErrorCode();
+                    if (remoteError != NabtoErrorCode.None)
                     {
-                        Console.WriteLine("Could not connect to the device remotely. The error message is: " + NabtoClientError.GetErrorMessage(remoteError));
+                        Console.WriteLine("Could not connect to the device remotely. The error is: " + remoteError);
                     }
-                    if (localError != NabtoClientError.NONE)
+                    if (localError != NabtoErrorCode.None)
                     {
-                        if (localError == NabtoClientError.NOT_FOUND)
+                        if (localError == NabtoErrorCode.NotFound)
                         {
                             Console.WriteLine("The device was not found on the local network");
                         }
                         else
                         {
-                            Console.WriteLine("Could not connect to the device locally. The error message is: " + NabtoClientError.GetErrorMessage(localError));
+                            Console.WriteLine("Could not connect to the device locally. The error is: " + localError);
                         }
                     }
                 }

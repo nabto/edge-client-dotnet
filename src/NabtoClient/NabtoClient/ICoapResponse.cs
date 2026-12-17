@@ -32,8 +32,8 @@ public interface ICoapResponse
      * <returns>
      *     the CoAP response content format.
      * </returns>
-     * <exception cref="NabtoException">Thrown with error code `NO_DATA` if the response does not have a content format.</exception>
-     * <exception cref="NabtoException">Thrown with error code `INVALID_STATE` if no response is ready.</exception>
+     * <exception cref="NabtoException">Thrown with error code <see cref="NabtoErrorCode.NoData"/> if the response does not have a content format.</exception>
+     * <exception cref="NabtoException">Thrown with error code <see cref="NabtoErrorCode.InvalidState"/> if no response is ready.</exception>
      */
     public ushort GetResponseContentFormat();
 
@@ -46,8 +46,8 @@ public interface ICoapResponse
      * <returns>
      *     the CoAP response payload.
      * </returns>
-     * <exception cref="NabtoException">Thrown with error code `NO_DATA` if the response does not have a payload.</exception>
-     * <exception cref="NabtoException">Thrown with error code `INVALID_STATE` if no response is ready.</exception>
+     * <exception cref="NabtoException">Thrown with error code <see cref="NabtoErrorCode.NoData"/> if the response does not have a payload.</exception>
+     * <exception cref="NabtoException">Thrown with error code <see cref="NabtoErrorCode.InvalidState"/> if no response is ready.</exception>
      */
     public byte[] GetResponsePayload();
 }

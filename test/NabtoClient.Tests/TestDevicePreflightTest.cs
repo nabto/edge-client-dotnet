@@ -30,7 +30,7 @@ public class TestDevicePreflightTest
         {
             throw new Xunit.Sdk.XunitException(
                 $"The {name} test device {device.ProductId}/{device.DeviceId} is not reachable: {e.Message} " +
-                $"(local: {e.ErrorCode}, remote channel: {connection.GetRemoteChannelErrorCode()})");
+                $"(local: {e.Error}, remote channel: {connection.GetRemoteChannelErrorCode()})");
         }
         await connection.CloseAsync();
     }

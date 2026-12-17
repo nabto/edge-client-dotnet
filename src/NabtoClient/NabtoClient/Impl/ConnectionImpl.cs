@@ -106,13 +106,13 @@ public class ConnectionImpl : Nabto.Edge.Client.IConnection
             var options = JsonSerializer.Deserialize<ConnectionOptions>(json);
             if (options == null)
             {
-                throw NabtoExceptionFactory.Create(NabtoClientError.PARSE);
+                throw NabtoExceptionFactory.Create(ErrorCodes.Parse);
             }
             return options;
         }
         catch (JsonException)
         {
-            throw NabtoExceptionFactory.Create(NabtoClientError.PARSE);
+            throw NabtoExceptionFactory.Create(ErrorCodes.Parse);
         }
     }
 
@@ -173,21 +173,21 @@ public class ConnectionImpl : Nabto.Edge.Client.IConnection
     }
 
     /// <inheritdoc />
-    public int GetLocalChannelErrorCode()
+    public NabtoErrorCode GetLocalChannelErrorCode()
     {
-        return NativeMethods.nabto_client_connection_get_local_channel_error_code(Handle);
+        return ErrorCodes.ToPublic(NativeMethods.nabto_client_connection_get_local_channel_error_code(Handle));
     }
 
     /// <inheritdoc />
-    public int GetRemoteChannelErrorCode()
+    public NabtoErrorCode GetRemoteChannelErrorCode()
     {
-        return NativeMethods.nabto_client_connection_get_remote_channel_error_code(Handle);
+        return ErrorCodes.ToPublic(NativeMethods.nabto_client_connection_get_remote_channel_error_code(Handle));
     }
 
     /// <inheritdoc />
-    public int GetDirectCandidatesChannelErrorCode()
+    public NabtoErrorCode GetDirectCandidatesChannelErrorCode()
     {
-        return NativeMethods.nabto_client_connection_get_direct_candidates_channel_error_code(Handle);
+        return ErrorCodes.ToPublic(NativeMethods.nabto_client_connection_get_direct_candidates_channel_error_code(Handle));
     }
 
     /// <inheritdoc />
@@ -213,7 +213,7 @@ public class ConnectionImpl : Nabto.Edge.Client.IConnection
     {
         int connectionType;
         int ec = NativeMethods.nabto_client_connection_get_type(Handle, out connectionType);
-        if (ec != NabtoClientError.OK)
+        if (ec != ErrorCodes.Ok)
         {
             throw NabtoExceptionFactory.Create(ec);
         }
@@ -221,7 +221,7 @@ public class ConnectionImpl : Nabto.Edge.Client.IConnection
         {
             case NativeMethods.NabtoClientConnectionType.Direct: return IConnection.ConnectionType.Direct;
             case NativeMethods.NabtoClientConnectionType.Relay: return IConnection.ConnectionType.Relay;
-            default: throw NabtoExceptionFactory.Create(NabtoClientError.UNKNOWN);
+            default: throw NabtoExceptionFactory.Create(ErrorCodes.Unknown);
         }
     }
 

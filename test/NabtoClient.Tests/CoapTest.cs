@@ -66,7 +66,7 @@ public class CoapTest
         }
         Exception ex = await Record.ExceptionAsync(async () => await request.ExecuteAsync());
         Assert.IsType<NabtoException>(ex);
-        Assert.Equal(((NabtoException)ex).ErrorCode, NabtoClientError.STOPPED);
+        Assert.Equal(NabtoErrorCode.Stopped, ((NabtoException)ex).Error);
     }
 
     [Fact]
@@ -85,7 +85,7 @@ public class CoapTest
             coapRequest.Stop();
             Exception ex = await Record.ExceptionAsync(async () => await task);
             Assert.IsType<NabtoException>(ex);
-            Assert.Equal(((NabtoException)ex).ErrorCode, NabtoClientError.STOPPED);
+            Assert.Equal(NabtoErrorCode.Stopped, ((NabtoException)ex).Error);
         }
     }
 

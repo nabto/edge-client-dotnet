@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
+using Nabto.Edge.Client.Impl;
 using Nabto.Edge.Client.Impl.Interop;
 
 namespace Nabto.Edge.Client.Tests;
@@ -28,14 +29,11 @@ public class ExportParityTest
     }
 
     [Fact]
-    public unsafe void EveryErrorCodeOfTheLibraryIsInNabtoClientError()
+    public unsafe void EveryErrorCodeOfTheLibraryIsInNabtoErrorCode()
     {
         // The SDK names every error code it knows; the codes are small consecutive numbers.
-        var fields = typeof(NabtoClientError).GetFields(BindingFlags.Public | BindingFlags.Static)
-            .Where(f => f.FieldType == typeof(int))
-            .ToDictionary(f => f.Name, f => (int)f.GetValue(null)!);
         var problems = new List<string>();
-        int named = 0;
+        var seen = new HashSet<NabtoErrorCode>();
         for (int ec = 0; ec < 1000; ec++)
         {
             var name = Utf8.FromSdk(NativeMethods.nabto_client_error_get_string(ec));
@@ -44,18 +42,29 @@ public class ExportParityTest
             {
                 continue;
             }
-            named++;
-            var field = name.Substring(prefix.Length);
-            if (!fields.TryGetValue(field, out var value))
+            // NO_CHANNELS -> NoChannels
+            var member = string.Concat(name.Substring(prefix.Length).Split('_')
+                .Select(p => p.Substring(0, 1) + p.Substring(1).ToLowerInvariant()));
+            if (!Enum.TryParse<NabtoErrorCode>(member, out var expected))
             {
-                problems.Add($"{name} ({ec}) has no NabtoClientError.{field}");
+                problems.Add($"{name} ({ec}) has no NabtoErrorCode.{member}");
+                continue;
             }
-            else if (value != ec)
+            seen.Add(expected);
+            if (ErrorCodes.ToPublic(ec) != expected)
             {
-                problems.Add($"NabtoClientError.{field} is {value}, the library says {ec}");
+                problems.Add($"{name} ({ec}) maps to NabtoErrorCode.{ErrorCodes.ToPublic(ec)}");
+            }
+            if (ErrorCodes.ToNative(expected) != ec)
+            {
+                problems.Add($"NabtoErrorCode.{member} maps to {ErrorCodes.ToNative(expected)}, the library says {ec}");
             }
         }
-        Assert.True(named > 0, "The library named no error codes");
+        foreach (var unnamed in Enum.GetValues<NabtoErrorCode>().Where(e => !seen.Contains(e)))
+        {
+            problems.Add($"NabtoErrorCode.{unnamed} is not an error code of the library");
+        }
+        Assert.True(seen.Count > 0, "The library named no error codes");
         Assert.True(problems.Count == 0, string.Join("; ", problems));
     }
 }

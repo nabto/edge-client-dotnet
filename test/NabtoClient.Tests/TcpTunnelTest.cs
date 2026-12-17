@@ -63,7 +63,7 @@ public class TcpTunnelTest
     //     var tunnel = connection.CreateTcpTunnel();
 
     //     var ex = await Assert.ThrowsAsync<NabtoException>(() => tunnel.OpenAsync("http", (ushort)localPort));
-    //     Assert.Equal(NabtoClientError.PORT_IN_USE, ex.ErrorCode);
+    //     Assert.Equal(NabtoErrorCode.PortInUse, ex.Error);
     // }
 
     [Fact]
@@ -87,7 +87,7 @@ public class TcpTunnelTest
         tunnel.Stop();
         Exception ex = await Record.ExceptionAsync(async () => await task);
         Assert.IsType<NabtoException>(ex);
-        Assert.Equal(((NabtoException)ex).ErrorCode, NabtoClientError.STOPPED);
+        Assert.Equal(NabtoErrorCode.Stopped, ((NabtoException)ex).Error);
     }
 
 }

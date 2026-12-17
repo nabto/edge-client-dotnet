@@ -14,7 +14,7 @@ internal class IamExceptionImpl
         }
         catch (NabtoException ne)
         {
-            if (ne.ErrorCode == NabtoClientError.NO_DATA)
+            if (ne.Error == NabtoErrorCode.NoData)
             {
                 // no content format, it is still possible that there is an UTF8 text encoded error message in the response
                 contentFormat = CoapContentFormat.TEXT_PLAIN;
@@ -83,7 +83,7 @@ internal class IamExceptionImpl
         }
         catch (NabtoException e)
         {
-            if (e.ErrorCode == NabtoClientError.NO_DATA)
+            if (e.Error == NabtoErrorCode.NoData)
             {
                 throw new IamException("The coap response does not contain a content format", IamError.CANNOT_PARSE_RESPONSE);
             }
@@ -97,7 +97,7 @@ internal class IamExceptionImpl
         }
         catch (NabtoException e)
         {
-            if (e.ErrorCode == NabtoClientError.NO_DATA)
+            if (e.Error == NabtoErrorCode.NoData)
             {
                 throw new IamException("The coap response is missing expected response data", IamError.CANNOT_PARSE_RESPONSE);
             }

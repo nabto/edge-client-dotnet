@@ -26,8 +26,8 @@ public interface IStream : IDisposable, IAsyncDisposable
      * <returns>
      *     The Task that will complete once the stream is opened.
      * </returns>
-     * <exception cref="NabtoException">Thrown with error code `STOPPED` if the stream could not be created, e.g. the handshake is stopped/aborted or the connection or client context is stopped.</exception>
-     * <exception cref="NabtoException">Thrown with error code `NOT_CONNECTED` if the connection is not established yet.</exception>
+     * <exception cref="NabtoException">Thrown with error code <see cref="NabtoErrorCode.Stopped"/> if the stream could not be created, e.g. the handshake is stopped/aborted or the connection or client context is stopped.</exception>
+     * <exception cref="NabtoException">Thrown with error code <see cref="NabtoErrorCode.NotConnected"/> if the connection is not established yet.</exception>
      */
     public Task OpenAsync(UInt32 port);
 
@@ -38,17 +38,17 @@ public interface IStream : IDisposable, IAsyncDisposable
      * <list type="bullet">
      * <item>
      *   <description>
-     *     `STOPPED` if the stream was stopped.
+     *     <see cref="NabtoErrorCode.Stopped"/> if the stream was stopped.
      *   </description>
      * </item>
      * <item>
      *   <description>
-     *     `OPERATION_IN_PROGRESS` if another read is in progress.
+     *     <see cref="NabtoErrorCode.OperationInProgress"/> if another read is in progress.
      *   </description>
      * </item>
      * <item>
      *   <description>
-     *     `EOF` if eof is reached
+     *     <see cref="NabtoErrorCode.Eof"/> if eof is reached
      *   </description>
      * </item>
      * </list>
@@ -58,9 +58,9 @@ public interface IStream : IDisposable, IAsyncDisposable
      * <returns>
      *     The Task that will complete when the bytes are ready.
      * </returns>
-     * <exception cref="NabtoException">Thrown with error code `STOPPED` if the stream was stopped.</exception>
-     * <exception cref="NabtoException">Thrown with error code `OPERATION_IN_PROGRESS` if another read is in progress.</exception>
-     * <exception cref="NabtoException">Thrown with error code `EOF` if eof is reached.</exception>
+     * <exception cref="NabtoException">Thrown with error code <see cref="NabtoErrorCode.Stopped"/> if the stream was stopped.</exception>
+     * <exception cref="NabtoException">Thrown with error code <see cref="NabtoErrorCode.OperationInProgress"/> if another read is in progress.</exception>
+     * <exception cref="NabtoException">Thrown with error code <see cref="NabtoErrorCode.Eof"/> if eof is reached.</exception>
      */
     public Task<byte[]> ReadSomeAsync(int max);
 
@@ -72,9 +72,9 @@ public interface IStream : IDisposable, IAsyncDisposable
      * <returns>
      *     The Task that will complete when the bytes are ready.
      * </returns>
-     * <exception cref="NabtoException">Thrown with error code `STOPPED` if the stream was stopped.</exception>
-     * <exception cref="NabtoException">Thrown with error code `OPERATION_IN_PROGRESS` if another read is in progress.</exception>
-     * <exception cref="NabtoException">Thrown with error code `EOF` if eof is reached.</exception>
+     * <exception cref="NabtoException">Thrown with error code <see cref="NabtoErrorCode.Stopped"/> if the stream was stopped.</exception>
+     * <exception cref="NabtoException">Thrown with error code <see cref="NabtoErrorCode.OperationInProgress"/> if another read is in progress.</exception>
+     * <exception cref="NabtoException">Thrown with error code <see cref="NabtoErrorCode.Eof"/> if eof is reached.</exception>
      */
     public Task<byte[]> ReadAllAsync(int bytes);
 
@@ -86,10 +86,10 @@ public interface IStream : IDisposable, IAsyncDisposable
      * <returns>
      *     The Task that will complete once the operation is done.
      * </returns>
-     * <exception cref="NabtoException">Thrown with error code `CLOSED` if the stream is closed for writing.</exception>
-     * <exception cref="NabtoException">Thrown with error code `STOPPED` if the stream was stopped.</exception>
-     * <exception cref="NabtoException">Thrown with error code `OPERATION_IN_PROGRESS` if another write is in progress.</exception>
-     * <exception cref="NabtoException">Thrown with error code `EOF` if eof is reached.</exception>
+     * <exception cref="NabtoException">Thrown with error code <see cref="NabtoErrorCode.Closed"/> if the stream is closed for writing.</exception>
+     * <exception cref="NabtoException">Thrown with error code <see cref="NabtoErrorCode.Stopped"/> if the stream was stopped.</exception>
+     * <exception cref="NabtoException">Thrown with error code <see cref="NabtoErrorCode.OperationInProgress"/> if another write is in progress.</exception>
+     * <exception cref="NabtoException">Thrown with error code <see cref="NabtoErrorCode.Eof"/> if eof is reached.</exception>
      */
     public Task WriteAsync(byte[] data);
 
@@ -105,9 +105,9 @@ public interface IStream : IDisposable, IAsyncDisposable
      * <returns>
      *     The Task that will complete once the operation is done.
      * </returns>
-     * <exception cref="NabtoException">Thrown with error code `STOPPED` if the stream was stopped.</exception>
-     * <exception cref="NabtoException">Thrown with error code `OPERATION_IN_PROGRESS` if a stream close or stream write is in progress.</exception>
-     * <exception cref="NabtoException">Thrown with error code `EOF` if eof is reached.</exception>
+     * <exception cref="NabtoException">Thrown with error code <see cref="NabtoErrorCode.Stopped"/> if the stream was stopped.</exception>
+     * <exception cref="NabtoException">Thrown with error code <see cref="NabtoErrorCode.OperationInProgress"/> if a stream close or stream write is in progress.</exception>
+     * <exception cref="NabtoException">Thrown with error code <see cref="NabtoErrorCode.Eof"/> if eof is reached.</exception>
      */
     public Task CloseAsync();
 

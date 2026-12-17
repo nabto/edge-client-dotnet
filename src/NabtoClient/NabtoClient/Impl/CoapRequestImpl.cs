@@ -69,7 +69,7 @@ public class CoapRequestImpl : Nabto.Edge.Client.ICoapRequest
         {
             ec = NativeMethods.nabto_client_coap_set_request_payload(_handle, contentFormat, payload, (nuint)data.Length);
         }
-        if (ec != NabtoClientError.OK)
+        if (ec != ErrorCodes.Ok)
         {
             throw NabtoExceptionFactory.Create(ec);
         }
