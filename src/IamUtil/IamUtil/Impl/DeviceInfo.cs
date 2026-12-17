@@ -3,9 +3,7 @@ namespace Nabto.Edge.ClientIam.Impl;
 using PeterO.Cbor;
 using Nabto.Edge.Client;
 
-/**
- * <summary>This class contains detailed information about a Nabto Edge Embedded device.</summary>
- */
+/// <summary>This class contains detailed information about a Nabto Edge Embedded device.</summary>
 internal class DeviceInfo
 {
 
