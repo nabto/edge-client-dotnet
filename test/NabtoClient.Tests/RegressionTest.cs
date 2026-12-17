@@ -70,7 +70,7 @@ public class RegressionTest
         await IsolatedScenario.RunAsync("free-order", Array.Empty<string>(), TestDevices.GetCoapDevice().GetConnectOptions());
     }
 
-    [KnownFailingFact("B5", "P1.6")]
+    [Fact]
     [Trait("Regression", "B5")]
     public async Task CoapRequestKeepsItsConnectionAlive()
     {
@@ -102,10 +102,16 @@ public class RegressionTest
         return connection.CreateCoapRequest("GET", "/hello-world");
     }
 
-    [KnownFailingFact("B6", "P1.6")]
+    [Fact]
     [Trait("Regression", "B6")]
     public async Task MdnsHandlerExceptionDoesNotEndTheProcess()
     {
+        // Like MdnsTest.TestMdnsScan: macOS Local Network privacy blocks multicast on the GitHub
+        // macOS runners, so this is opt in there.
+        if (OperatingSystem.IsMacOS() && Environment.GetEnvironmentVariable("NABTO_TEST_LOCAL_MDNS_DEVICE") != "1")
+        {
+            return;
+        }
         using var device = new TestDeviceRunner();
         await IsolatedScenario.RunAsync("mdns-handler-throws", Array.Empty<string>());
     }
@@ -117,7 +123,7 @@ public class RegressionTest
         await IsolatedScenario.RunAsync("logger-throws", Array.Empty<string>(), TestDevices.GetCoapDevice().GetConnectOptions());
     }
 
-    [KnownFailingFact("B8", "P1.6")]
+    [Fact]
     [Trait("Regression", "B8")]
     public async Task ConnectionEventsContinueAfterHandlerThrows()
     {
@@ -199,6 +205,34 @@ public class RegressionTest
         using var connection = await ConnectAsync(client, TestDevices.GetCoapDevice());
         await connection.CloseAsync();
         Assert.Equal(0, logger.DisabledLevelCalls);
+    }
+
+    [Fact]
+    [Trait("Regression", "B28")]
+    public async Task ThrowingLoggerDoesNotReplaceStopped()
+    {
+        // An operation on a stopped client logs at debug level when it ends; a throwing logger
+        // must not keep it from ending with STOPPED.
+        using var client = INabtoClient.Create();
+        client.SetLogger(new ThrowingLogger());
+        using var connection = client.CreateConnection();
+        connection.SetOptions(TestDevices.GetCoapDevice().GetConnectOptions());
+        connection.SetOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
+        client.Stop();
+        var ex = await Assert.ThrowsAsync<NabtoException>(() => connection.ConnectAsync());
+        Assert.Equal(NabtoClientError.STOPPED, ex.ErrorCode);
+    }
+
+    private sealed class ThrowingLogger : ILogger
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            throw new InvalidOperationException("logger failure (expected by the test)");
+        }
     }
 
     private sealed class RecordingLogger : ILogger
