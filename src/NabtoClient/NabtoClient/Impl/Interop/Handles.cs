@@ -31,6 +31,33 @@ internal abstract class NabtoHandle : SafeHandle
         return h;
     }
 
+    /// <summary>
+    /// Keeps the native object from being freed until the returned value is disposed, also across
+    /// awaits, where a dispose on another thread would otherwise free it at once.
+    /// </summary>
+    /// <exception cref="ObjectDisposedException">The handle is already freed.</exception>
+    internal HandleUse Use()
+    {
+        bool added = false;
+        DangerousAddRef(ref added);
+        return new HandleUse(this);
+    }
+
+    internal readonly struct HandleUse : IDisposable
+    {
+        private readonly NabtoHandle _handle;
+
+        internal HandleUse(NabtoHandle handle)
+        {
+            _handle = handle;
+        }
+
+        public void Dispose()
+        {
+            _handle.DangerousRelease();
+        }
+    }
+
     protected abstract void Free(IntPtr h);
 
     protected override bool ReleaseHandle()
@@ -95,10 +122,28 @@ internal sealed class CoapHandle : NabtoHandle
 
 internal sealed class StreamHandle : NabtoHandle
 {
+    /// <summary>
+    /// The native memory the SDK writes the length of a completed read to. Only one read is in
+    /// progress at a time, so one slot serves all reads. Freeing the stream aborts a pending read,
+    /// but the SDK writes the length later, on its io thread; a read therefore holds a
+    /// <see cref="NabtoHandle.Use"/> of the handle until its future resolves, so the slot is freed
+    /// only after that write.
+    /// </summary>
+    internal IntPtr ReadLengthSlot { get; } = AllocateReadLengthSlot();
+
+    private static IntPtr AllocateReadLengthSlot()
+    {
+        var slot = Marshal.AllocHGlobal(IntPtr.Size);
+        LiveNativeObjects.MemoryAllocated();
+        return slot;
+    }
+
     protected override void Free(IntPtr h)
     {
         NativeMethods.nabto_client_stream_free(h);
         LiveNativeObjects.HandleFreed();
+        Marshal.FreeHGlobal(ReadLengthSlot);
+        LiveNativeObjects.MemoryFreed();
     }
 }
 
