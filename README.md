@@ -3,6 +3,11 @@
 This code is still in development, expect breaking changes to occur in future
 versions.
 
+## Requirements
+
+The library targets .NET 10 (net10.0), so apps which reference it must target
+net10.0 or later. The client library is trim- and AOT-compatible.
+
 ## Compatible C# environments
 
 Linux x86_64

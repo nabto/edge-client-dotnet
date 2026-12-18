@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using System.Runtime.InteropServices;
 
 namespace Nabto.Edge.Client.Impl;
@@ -68,8 +67,7 @@ internal sealed class ConnectionImpl : INabtoConnection
     public void UpdateOptions(ConnectionOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
-        var serializerOptions = new JsonSerializerOptions { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
-        UpdateOptions(JsonSerializer.Serialize(options, serializerOptions));
+        UpdateOptions(JsonSerializer.Serialize(options, JsonContext.Default.ConnectionOptions));
     }
 
     /// <inheritdoc />
@@ -102,7 +100,7 @@ internal sealed class ConnectionImpl : INabtoConnection
             string json = GetOptionsAsJson();
             try
             {
-                return JsonSerializer.Deserialize<ConnectionOptions>(json) ?? throw NabtoExceptionFactory.Create(ErrorCodes.Parse);
+                return JsonSerializer.Deserialize(json, JsonContext.Default.ConnectionOptions) ?? throw NabtoExceptionFactory.Create(ErrorCodes.Parse);
             }
             catch (JsonException)
             {

@@ -4,7 +4,7 @@ public class CreateUserTest : LocalAllowAllIamFixture
 {
 
     [Fact]
-    public async void CreateUser()
+    public async Task CreateUser()
     {
         var username = TestUtil.UniqueUsername();
         await Iam.CreateUserAsync(new IamUser { Username = username });
