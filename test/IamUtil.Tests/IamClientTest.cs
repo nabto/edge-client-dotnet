@@ -1,13 +1,13 @@
 namespace Nabto.Edge.ClientIam.Tests;
 
 using Nabto.Edge.Client;
-using PeterO.Cbor;
+using System.Formats.Cbor;
 
 // IamClient against a fake connection: request paths, payloads and response decoding.
 public class IamClientTest
 {
-    private static FakeConnection Cbor(CBORObject payload) =>
-        new(new FakeCoapResponse(205, CoapContentFormat.ApplicationCbor, payload.EncodeToBytes()));
+    private static FakeConnection Cbor(object payload) =>
+        new(new FakeCoapResponse(205, CoapContentFormat.ApplicationCbor, TestCbor.Encode(payload)));
 
     public static IEnumerable<object[]> UserCalls() => new[]
     {
@@ -55,7 +55,10 @@ public class IamClientTest
         await new IamClient(connection).CreateUserAsync(new IamUser { Username = "alice" });
         Assert.Equal(CoapMethod.Post, connection.LastMethod);
         Assert.Equal("/iam/users", connection.LastPath);
-        Assert.Equal("alice", CBORObject.DecodeFromBytes(connection.LastPayload)["Username"].AsString());
+        var reader = new CborReader(connection.LastPayload);
+        Assert.Equal(1, reader.ReadStartMap());
+        Assert.Equal("Username", reader.ReadTextString());
+        Assert.Equal("alice", reader.ReadTextString());
     }
 
     [Fact]
@@ -101,12 +104,12 @@ public class IamClientTest
     [Fact]
     public async Task UserIsDecoded()
     {
-        var payload = CBORObject.NewMap()
-            .Add("Username", "alice")
-            .Add("Role", "Admin")
-            .Add("Fcm", CBORObject.NewMap().Add("ProjectId", "p").Add("Token", "t"))
-            .Add("NotificationCategories", CBORObject.NewArray().Add("a").Add("b"))
-            .Add("SomethingNew", 42);
+        var payload = TestCbor.Map(
+            ("Username", "alice"),
+            ("Role", "Admin"),
+            ("Fcm", TestCbor.Map(("ProjectId", "p"), ("Token", "t"))),
+            ("NotificationCategories", new object[] { "a", "b" }),
+            ("SomethingNew", TestCbor.Map(("Nested", new object[] { 42, true }))));
         var user = await new IamClient(Cbor(payload)).GetCurrentUserAsync();
         Assert.Equal("alice", user.Username);
         Assert.Equal("Admin", user.Role);
@@ -118,7 +121,7 @@ public class IamClientTest
     [Fact]
     public async Task UsernameOfTheWrongTypeIsCannotParseResponse()
     {
-        var connection = Cbor(CBORObject.NewMap().Add("Username", 42));
+        var connection = Cbor(TestCbor.Map(("Username", 42)));
         var ex = await Assert.ThrowsAsync<IamException>(() => new IamClient(connection).GetCurrentUserAsync());
         Assert.Equal(IamError.CannotParseResponse, ex.Error);
         Assert.NotNull(ex.InnerException);
@@ -127,7 +130,7 @@ public class IamClientTest
     [Fact]
     public async Task RolesWhichAreNotAnArrayAreCannotParseResponse()
     {
-        var connection = Cbor(CBORObject.NewMap().Add("Admin", true));
+        var connection = Cbor(TestCbor.Map(("Admin", true)));
         var ex = await Assert.ThrowsAsync<IamException>(() => new IamClient(connection).GetRolesAsync());
         Assert.Equal(IamError.CannotParseResponse, ex.Error);
     }
@@ -135,15 +138,42 @@ public class IamClientTest
     [Fact]
     public async Task AResponseWhichIsNotAMapIsCannotParseResponse()
     {
-        var connection = Cbor(CBORObject.NewArray().Add("alice"));
+        var connection = Cbor(new object[] { "alice" });
         var ex = await Assert.ThrowsAsync<IamException>(() => new IamClient(connection).GetIamSettingsAsync());
         Assert.Equal(IamError.CannotParseResponse, ex.Error);
     }
 
     [Fact]
+    public async Task DataAfterTheCborValueIsCannotParseResponse()
+    {
+        var payload = TestCbor.Encode(new object[] { "Admin" }).Append((byte)0x01).ToArray();
+        var connection = new FakeConnection(new FakeCoapResponse(205, CoapContentFormat.ApplicationCbor, payload));
+        var ex = await Assert.ThrowsAsync<IamException>(() => new IamClient(connection).GetRolesAsync());
+        Assert.Equal(IamError.CannotParseResponse, ex.Error);
+    }
+
+    [Fact]
+    public async Task IndefiniteLengthCborIsDecoded()
+    {
+        var writer = new CborWriter();
+        writer.WriteStartMap(null);
+        writer.WriteTextString("Username");
+        writer.WriteTextString("alice");
+        writer.WriteTextString("NotificationCategories");
+        writer.WriteStartArray(null);
+        writer.WriteTextString("a");
+        writer.WriteEndArray();
+        writer.WriteEndMap();
+        var connection = new FakeConnection(new FakeCoapResponse(205, CoapContentFormat.ApplicationCbor, writer.Encode()));
+        var user = await new IamClient(connection).GetCurrentUserAsync();
+        Assert.Equal("alice", user.Username);
+        Assert.Equal(new[] { "a" }, user.NotificationCategories);
+    }
+
+    [Fact]
     public async Task UnknownPairingModesAreLeftOut()
     {
-        var payload = CBORObject.NewMap().Add("Modes", CBORObject.NewArray().Add("LocalOpen").Add("SomethingNew"));
+        var payload = TestCbor.Map(("Modes", new object[] { "LocalOpen", "SomethingNew" }));
         var details = await new IamClient(Cbor(payload)).GetDeviceDetailsAsync();
         Assert.Equal(new[] { PairingMode.LocalOpen }, details.Modes);
         Assert.Null(details.FriendlyName);
@@ -156,5 +186,48 @@ public class IamClientTest
         await Assert.ThrowsAsync<IamException>(() => new IamClient(connection).GetRolesAsync());
         var ex = await Assert.ThrowsAnyAsync<NabtoEdgeException>(() => new IamClient(connection).GetRolesAsync());
         Assert.Equal(IamError.Forbidden, ((IamException)ex).Error);
+    }
+}
+
+/// <summary>Encodes test payloads: strings, ints, bools, object[] arrays and <see cref="Map"/>s.</summary>
+internal static class TestCbor
+{
+    public sealed record MapValue((string Key, object Value)[] Entries);
+
+    public static MapValue Map(params (string Key, object Value)[] entries) => new(entries);
+
+    public static byte[] Encode(object value)
+    {
+        var writer = new CborWriter();
+        Write(writer, value);
+        return writer.Encode();
+    }
+
+    private static void Write(CborWriter writer, object value)
+    {
+        switch (value)
+        {
+            case string s: writer.WriteTextString(s); break;
+            case int i: writer.WriteInt32(i); break;
+            case bool b: writer.WriteBoolean(b); break;
+            case object[] array:
+                writer.WriteStartArray(array.Length);
+                foreach (var item in array)
+                {
+                    Write(writer, item);
+                }
+                writer.WriteEndArray();
+                break;
+            case MapValue map:
+                writer.WriteStartMap(map.Entries.Length);
+                foreach (var (key, item) in map.Entries)
+                {
+                    writer.WriteTextString(key);
+                    Write(writer, item);
+                }
+                writer.WriteEndMap();
+                break;
+            default: throw new ArgumentException("Not encodable: " + value);
+        }
     }
 }
