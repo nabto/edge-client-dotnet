@@ -16,9 +16,9 @@ public class CloseCommand : AbstractCommand
     {
         if (int.TryParse(args[0], out int id))
         {
-            if (_connectionManager.GetConnection(id, out Connection connection))
+            if (_connectionManager.GetConnection(id, out INabtoConnection connection))
             {
-                connection.CloseAsync().Wait();
+                connection.DisposeAsync().AsTask().GetAwaiter().GetResult();
                 _connectionManager.RemoveConnection(id);
             }
             else

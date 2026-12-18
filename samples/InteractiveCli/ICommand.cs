@@ -13,7 +13,7 @@ public interface ICommand: IComparable<ICommand>
 
 public abstract class AbstractCommand : ICommand {
 
-    protected IConnectionManager _connectionManager;
+    protected IConnectionManager _connectionManager = null!;
 
     public abstract string Help { get; }
 
@@ -23,8 +23,8 @@ public abstract class AbstractCommand : ICommand {
 
     public abstract void Execute(string[] args);
 
-    public int CompareTo(ICommand other) {
-        return Name.CompareTo(other.Name);
+    public int CompareTo(ICommand? other) {
+        return Name.CompareTo(other?.Name);
     }
 
     public bool ValidateArgs(string[] args) {

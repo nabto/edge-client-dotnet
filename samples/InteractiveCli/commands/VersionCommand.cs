@@ -10,7 +10,7 @@ public class VersionCommand : AbstractCommand
     
     public override void Execute(string[] args)
     {
-        var client = Nabto.Edge.Client.NabtoClient.Create();
+        using var client = Nabto.Edge.Client.NabtoClient.Create();
 
         Console.WriteLine("Nabto Edge Client SDK Version: {0}", client.SdkVersion);
     }

@@ -1,14 +1,13 @@
 using Nabto.Edge.Client;
-using System.CommandLine;
 using Microsoft.Extensions.Logging;
 
 public class ConnectionEntry
 {
     public string DeviceId { get; }
     public string ProductId { get; }
-    public Connection Connection { get; }
+    public INabtoConnection Connection { get; }
 
-    public ConnectionEntry(string deviceId, string productId, Connection connection)
+    public ConnectionEntry(string deviceId, string productId, INabtoConnection connection)
     {
         DeviceId = deviceId;
         ProductId = productId;
@@ -20,66 +19,35 @@ public interface IConnectionManager
 {
     int AddConnection(ConnectionEntry connection);
     Task CloseAsync();
-    int Connect(string deviceId, string productId, string sct = null);
-    void Dispose();
-    ValueTask DisposeAsync();
-    bool GetConnection(int id, out Connection connection);
+    int Connect(string deviceId, string productId, string? sct = null);
+    bool GetConnection(int id, out INabtoConnection connection);
     Dictionary<int, ConnectionEntry> GetConnectionEntries();
     bool RemoveConnection(int id);
-    void Start();
-    void Stop();
     Task StopAsync();
-    bool TryReadPrivateKey();
-    void WritePrivateKey();
 }
 
-public sealed class ConnectionManager : IDisposable, IAsyncDisposable, IConnectionManager
+public sealed class ConnectionManager : IAsyncDisposable, IConnectionManager
 {
     private const string _privateKeyFileName = "private-key.pem";
     private readonly Dictionary<int, ConnectionEntry> _connections = new Dictionary<int, ConnectionEntry>();
     private int _idCounter = 0;
-    private NabtoClient _client;
-    private string _privateKey;
-    private bool _disposedUnmanaged;
+    private readonly ILoggerFactory _loggerFactory;
+    private readonly INabtoClient _client;
+    private readonly string _privateKey;
 
-    public void Start()
+    public ConnectionManager()
     {
-        _client = NabtoClient.Create();
-        using var loggerFactory = LoggerFactory.Create(builder => builder.AddConsole());
-        var logger = loggerFactory.CreateLogger<NabtoClient>();
-        _client.SetLogger(logger);
+        _loggerFactory = LoggerFactory.Create(builder => builder.AddConsole());
+        _client = NabtoClient.Create(new NabtoClientOptions { LoggerFactory = _loggerFactory });
 
-        if (!TryReadPrivateKey())
-        {
-            _privateKey = _client.CreatePrivateKey();
-            WritePrivateKey();
-        }
-    }
-
-    public bool TryReadPrivateKey()
-    {
         if (File.Exists(_privateKeyFileName))
         {
             _privateKey = File.ReadAllText(_privateKeyFileName);
-            return true;
         }
         else
         {
-            return false;
-        }
-    }
-
-    public void WritePrivateKey()
-    {
-        File.WriteAllText(_privateKeyFileName, _privateKey);
-    }
-
-    public void Stop()
-    {
-        //        _client.Stop(); TODO client dispose
-        foreach (var value in _connections.Values)
-        {
-            value.Connection.Dispose();
+            _privateKey = _client.CreatePrivateKey();
+            File.WriteAllText(_privateKeyFileName, _privateKey);
         }
     }
 
@@ -88,53 +56,47 @@ public sealed class ConnectionManager : IDisposable, IAsyncDisposable, IConnecti
         var tasks = new List<Task>();
         foreach (var entry in _connections.Values)
         {
-            var task = entry.Connection.CloseAsync();
-            tasks.Add(task);
+            tasks.Add(entry.Connection.CloseAsync());
         }
         await Task.WhenAll(tasks);
     }
 
+    // Closes and disposes all connections.
     public async Task StopAsync()
     {
-        var tasks = new List<ValueTask>();
-        foreach (var entry in _connections.Values)
+        List<ConnectionEntry> entries;
+        lock (_connections)
         {
-            var task = entry.Connection.DisposeAsync();
-            tasks.Add(task);
+            entries = _connections.Values.ToList();
+            _connections.Clear();
         }
-        for (var i = 0; i < tasks.Count; i++)
+        foreach (var entry in entries)
         {
-            await tasks[i].ConfigureAwait(false);
+            await entry.Connection.DisposeAsync();
         }
-        _connections.Clear();
     }
 
     public int Connect(string deviceId, string productId, string? sct = null)
     {
-        var connection = _client.CreateConnection();
-        ConnectionOptions options = new ConnectionOptions
+        var connection = _client.CreateConnection(new ConnectionOptions
         {
             PrivateKey = _privateKey,
             DeviceId = deviceId,
-            ProductId = productId
-        };
-        if (sct != null)
-        {
-            options.ServerConnectToken = sct;
-        }
-        connection.SetOptions(options);
+            ProductId = productId,
+            ServerConnectToken = sct,
+        });
         try
         {
-            connection.ConnectAsync().Wait();
+            connection.ConnectAsync().GetAwaiter().GetResult();
             Console.WriteLine("Successfully connected to device {0} {1}", productId, deviceId);
         }
         catch (Exception e)
         {
             Console.WriteLine("Failed to connect to device: {0}", e.Message);
+            connection.Dispose();
             return -1;
         }
-        var id = AddConnection(new ConnectionEntry(deviceId, productId, connection));
-        return id;
+        return AddConnection(new ConnectionEntry(deviceId, productId, connection));
     }
 
     public int AddConnection(ConnectionEntry connection)
@@ -143,10 +105,10 @@ public sealed class ConnectionManager : IDisposable, IAsyncDisposable, IConnecti
         {
             var id = _idCounter++;
             Console.WriteLine("Adding connection [{0}]", id);
-            connection.Connection.ConnectionEventHandlers += ((e) =>
+            connection.Connection.StateChanged += (_, e) =>
             {
-                Console.WriteLine("Got connection event {0} on connection [{1}]", e, id);
-            });
+                Console.WriteLine("Got connection event {0} on connection [{1}]", e.Event, id);
+            };
             _connections[id] = connection;
             return id;
         }
@@ -160,54 +122,29 @@ public sealed class ConnectionManager : IDisposable, IAsyncDisposable, IConnecti
         }
     }
 
-    public bool GetConnection(int id, out Connection connection)
+    public bool GetConnection(int id, out INabtoConnection connection)
     {
         lock (_connections)
         {
-            ConnectionEntry entry;
-            if (_connections.TryGetValue(id, out entry))
+            if (_connections.TryGetValue(id, out var entry))
             {
                 connection = entry.Connection;
                 return true;
             }
-            else
-            {
-                connection = null;
-                return false;
-            }
+            connection = null!;
+            return false;
         }
     }
+
     public Dictionary<int, ConnectionEntry> GetConnectionEntries()
     {
         return _connections;
     }
 
-
-    /// <inheritdoc/>
-    public void Dispose()
-    {
-        Console.WriteLine("*** ConnectionManager Dispose called");
-        if (!_disposedUnmanaged)
-        {
-            StopAsync().Wait();
-            _disposedUnmanaged = true;
-        }
-        GC.SuppressFinalize(this);
-    }
-
-    /// <inheritdoc/>
     public async ValueTask DisposeAsync()
     {
-        Console.WriteLine("*** ConnectionManager DisposeAsync called");
         await StopAsync();
-        GC.SuppressFinalize(this);
+        _client.Dispose();
+        _loggerFactory.Dispose();
     }
-
-    /// <inheritdoc/>
-    ~ConnectionManager()
-    {
-        Console.WriteLine("*** ConnectionManager finalizer called");
-        StopAsync().Wait();
-    }
-
 }

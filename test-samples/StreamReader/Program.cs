@@ -4,19 +4,10 @@ using System.CommandLine;
 
 class Program
 {
-    private static readonly AutoResetEvent _closing = new AutoResetEvent(false);
-
-
-    protected static void ctrlCHandler(object? sender, ConsoleCancelEventArgs args)
-    {
-        _closing.Set();
-    }
-
     public static async Task Main(string[] args)
     {
-
         using var loggerFactory = LoggerFactory.Create(builder => builder.AddConsole());
-        var client = NabtoClient.Create(new NabtoClientOptions { LoggerFactory = loggerFactory });
+        using var client = NabtoClient.Create(new NabtoClientOptions { LoggerFactory = loggerFactory });
 
         var productIdOption = new Option<string?>(
             name: "-p",
@@ -35,34 +26,50 @@ class Program
 
         rootCommand.SetHandler(async (productIdValue, deviceIdValue) =>
         {
+            using var cts = new CancellationTokenSource();
+            Console.CancelKeyPress += (_, args) =>
+            {
+                args.Cancel = true;
+                cts.Cancel();
+            };
+            Console.WriteLine("Press CTRL-C to exit.");
 
             var privateKey = client.CreatePrivateKey();
-            var connection = client.CreateConnection(new ConnectionOptions { PrivateKey = privateKey, ProductId = productIdValue, DeviceId = deviceIdValue, ServerConnectToken = "demosct" });
+            await using var connection = client.CreateConnection(new ConnectionOptions { PrivateKey = privateKey, ProductId = productIdValue, DeviceId = deviceIdValue, ServerConnectToken = "demosct" });
 
-            await connection.ConnectAsync();
-
-            var stream = connection.CreateStream();
-            await stream.OpenAsync(1234);
-            var readTotal = 0;
-            var readIncremental = 0;
-            while (true) {
-                var data = await stream.ReadSomeAsync(1024);
-                readTotal += data.Length;
-                readIncremental += data.Length;
-
-                if (readIncremental > 1024 * 1024)
+            try
+            {
+                await connection.ConnectAsync(cts.Token);
+                await using var stream = await connection.OpenStreamAsync(1234, cts.Token);
+                var buffer = new byte[1024];
+                long readTotal = 0;
+                long readIncremental = 0;
+                while (true)
                 {
-                    Console.WriteLine("Total Read: " + readTotal);
-                    readIncremental = 0;
+                    int read = await stream.ReadAsync(buffer, cts.Token);
+                    if (read == 0)
+                    {
+                        Console.WriteLine("The device closed the stream. Total Read: " + readTotal);
+                        break;
+                    }
+                    readTotal += read;
+                    readIncremental += read;
+
+                    if (readIncremental > 1024 * 1024)
+                    {
+                        Console.WriteLine("Total Read: " + readTotal);
+                        readIncremental = 0;
+                    }
                 }
             }
-
-
-            Console.WriteLine("Press CTRL-C to exit.");
-            Console.CancelKeyPress += new ConsoleCancelEventHandler(ctrlCHandler);
-            _closing.WaitOne();
+            catch (OperationCanceledException)
+            {
+            }
+            catch (NabtoException e)
+            {
+                Console.WriteLine("Failed: " + e.Message);
+            }
         }, productIdOption, deviceIdOption);
         await rootCommand.InvokeAsync(args);
     }
-
 };
