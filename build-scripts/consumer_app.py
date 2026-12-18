@@ -123,6 +123,10 @@ def main():
     p.add_argument("--run", action="store_true")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
+        # On macOS the temporary directory is under /var, a symlink to /private/var. dotnet add
+        # reference writes a path relative to the unresolved directory, which MSBuild then resolves
+        # from the real one, so work in the real directory.
+        tmp = os.path.realpath(tmp)
         if args.command == "portable":
             portable(tmp)
         else:
