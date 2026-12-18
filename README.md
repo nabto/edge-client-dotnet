@@ -8,14 +8,29 @@ versions.
 The library targets .NET 10 (net10.0), so apps which reference it must target
 net10.0 or later. The client library is trim- and AOT-compatible.
 
-## Compatible C# environments
+## Platforms
 
-Linux x86_64
-Windows x86_64
-Macos intel, arm
+The Nabto Edge Client SDK libraries are committed in `native_libraries/`, for
+Linux x64, arm64 and arm (armhf), macOS (one universal library for x64 and
+arm64) and 64-bit Windows. `native_libraries/sdk.json` pins them to a tag of
+[nabto-client-sdk-releases](https://github.com/nabto/nabto-client-sdk-releases)
+with the SHA-256 of each file.
 
-Other environments can be supported if the correct .so, .dll or .dylib is
-available when running the resulting app/code.
+A build copies them to `runtimes/<rid>/native/` in the app's output, and the
+library loads the one for the platform it runs on:
+
+ * A portable build (`dotnet build`, `dotnet run`) gets every platform's library.
+ * A build for one platform (`dotnet publish -r linux-x64`) gets only that
+   platform's library. If the app reaches this library through a class library
+   of its own, that class library must set `<IsRidAgnostic>false</IsRidAgnostic>`
+   so the runtime identifier is passed on; otherwise every library is copied,
+   which works but is larger.
+
+On other platforms, put a `nabto_client` library where the default native
+library search finds it, e.g. next to the app.
+
+To move to another SDK release, run `build-scripts/update_sdk.py update <tag>`
+(e.g. `v5.16.1`) and commit the result.
 
 ## Example usage of the library
 

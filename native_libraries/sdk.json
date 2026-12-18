@@ -1,0 +1,11 @@
+{
+  "version": "5.16.1",
+  "files": {
+    "linux-arm/libnabto_client.so": "6d28c4a1e8541e0792ec47ca9b4b43dca0e8d7277d1c7e2d1a86891df07583d4",
+    "linux-arm64/libnabto_client.so": "915fc2e7bb6e5796b5d4d96f5022a88425638dbc2739cdbf7fbd97a97b423acd",
+    "linux-x64/libnabto_client.so": "8b98ed8fe38b7d39dabe470d969636635862447cf833d0917ab669b74a9e5ad6",
+    "osx/libnabto_client.dylib": "a2869e39284978abcbd22cfd94292f35413f98c2fbcc17b977d3c6e30a6e39f2",
+    "third-party-licenses.md": "8f7ed2b9fad8d21647b760c88949b685b6ae698d047cc312e672c235e22c64d9",
+    "win-x64/nabto_client.dll": "2e05cfed5269ccfb29eda4a386a888d7c6c441b6a34e6fb04d9ded23eb41bb40"
+  }
+}
