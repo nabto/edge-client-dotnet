@@ -2,7 +2,6 @@ namespace Nabto.Edge.ClientIam;
 
 using Nabto.Edge.Client;
 using Nabto.Edge.ClientIam.Impl;
-using PeterO.Cbor;
 
 /// <summary>
 /// <para>Calls the CoAP IAM endpoints of a Nabto Edge Embedded SDK device over a connection: pairing,
@@ -41,8 +40,8 @@ public sealed class IamClient
     private Task<CoapResponse> CoapAsync(CoapMethod method, string path, CancellationToken cancellationToken) =>
         _connection.CoapAsync(method, path, cancellationToken: cancellationToken);
 
-    private Task<CoapResponse> CoapAsync(CoapMethod method, string path, CBORObject payload, CancellationToken cancellationToken) =>
-        _connection.CoapAsync(method, path, payload.EncodeToBytes(), CoapContentFormat.ApplicationCbor, cancellationToken);
+    private Task<CoapResponse> CoapAsync(CoapMethod method, string path, byte[] cbor, CancellationToken cancellationToken) =>
+        _connection.CoapAsync(method, path, cbor, CoapContentFormat.ApplicationCbor, cancellationToken);
 
     private async Task PasswordAuthenticateAsync(string username, string password, CancellationToken cancellationToken)
     {
@@ -92,7 +91,7 @@ public sealed class IamClient
     /// <see cref="IamError.PairingModeDisabled"/> if the pairing mode is configured on the device but is disabled at runtime.</exception>
     public async Task PairLocalOpenAsync(string desiredUsername, CancellationToken cancellationToken = default)
     {
-        var payload = CBORObject.NewMap().Add("Username", desiredUsername);
+        var payload = Cbor.TextMap(("Username", desiredUsername));
         var response = await CoapAsync(CoapMethod.Post, "/iam/pairing/local-open", payload, cancellationToken).ConfigureAwait(false);
         Responses.CheckPairingStatus(response);
     }
@@ -116,7 +115,7 @@ public sealed class IamClient
     public async Task PairPasswordOpenAsync(string desiredUsername, string password, CancellationToken cancellationToken = default)
     {
         await PasswordAuthenticateAsync("", password, cancellationToken).ConfigureAwait(false);
-        var payload = CBORObject.NewMap().Add("Username", desiredUsername);
+        var payload = Cbor.TextMap(("Username", desiredUsername));
         var response = await CoapAsync(CoapMethod.Post, "/iam/pairing/password-open", payload, cancellationToken).ConfigureAwait(false);
         Responses.CheckPairingStatus(response);
     }
@@ -157,7 +156,7 @@ public sealed class IamClient
     /// <exception cref="IamException"><see cref="IamError.InvalidInput"/> if the name is not valid; <see cref="IamError.Forbidden"/> if the user is not allowed to do it.</exception>
     public async Task UpdateDeviceFriendlyNameAsync(string friendlyName, CancellationToken cancellationToken = default)
     {
-        var response = await CoapAsync(CoapMethod.Put, "/iam/device-info/friendly-name", CBORObject.FromObject(friendlyName), cancellationToken).ConfigureAwait(false);
+        var response = await CoapAsync(CoapMethod.Put, "/iam/device-info/friendly-name", Cbor.Text(friendlyName), cancellationToken).ConfigureAwait(false);
         Responses.CheckStatus(response);
     }
 
@@ -173,7 +172,7 @@ public sealed class IamClient
 
     private async Task UpdateIamSettingAsync(string setting, bool enabled, CancellationToken cancellationToken)
     {
-        var response = await CoapAsync(CoapMethod.Put, $"/iam/settings/{setting}", CBORObject.FromObject(enabled), cancellationToken).ConfigureAwait(false);
+        var response = await CoapAsync(CoapMethod.Put, $"/iam/settings/{setting}", Cbor.Boolean(enabled), cancellationToken).ConfigureAwait(false);
         Responses.CheckStatus(response);
     }
 
@@ -274,7 +273,7 @@ public sealed class IamClient
     /// <see cref="IamError.Forbidden"/> if the user is not allowed to do it.</exception>
     public async Task CreateUserAsync(IamUser user, CancellationToken cancellationToken = default)
     {
-        var payload = CBORObject.NewMap().Add("Username", user.Username);
+        var payload = Cbor.TextMap(("Username", user.Username));
         var response = await CoapAsync(CoapMethod.Post, "/iam/users", payload, cancellationToken).ConfigureAwait(false);
         if (response.StatusCode == 409)
         {
@@ -347,7 +346,7 @@ public sealed class IamClient
     }
 
     // PUT /iam/users/{username}/{setting}. A 404 is on404 if given, else UserDoesNotExist; a 409 is on409 if given.
-    private async Task UpdateUserSettingAsync(string username, string setting, CBORObject value, CancellationToken cancellationToken,
+    private async Task UpdateUserSettingAsync(string username, string setting, byte[] value, CancellationToken cancellationToken,
         IamError? on404 = null, IamError? on409 = null)
     {
         var response = await CoapAsync(CoapMethod.Put, UserPath(username) + "/" + setting, value, cancellationToken).ConfigureAwait(false);
@@ -368,7 +367,7 @@ public sealed class IamClient
     /// <see cref="IamError.InvalidInput"/> if it is not a valid fingerprint;
     /// <see cref="IamError.Forbidden"/> if the user is not allowed to do it.</exception>
     public Task UpdateUserFingerprintAsync(string username, string fingerprint, CancellationToken cancellationToken = default) =>
-        UpdateUserSettingAsync(username, "fingerprint", CBORObject.FromObject(fingerprint), cancellationToken, on409: IamError.FingerprintInUse);
+        UpdateUserSettingAsync(username, "fingerprint", Cbor.Text(fingerprint), cancellationToken, on409: IamError.FingerprintInUse);
 
     /// <summary>Set a user's pairing password, for instance done by an administrator to invite a new user.</summary>
     /// <param name="username">The username.</param>
@@ -376,7 +375,7 @@ public sealed class IamClient
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <exception cref="IamException"><see cref="IamError.UserDoesNotExist"/> if the user does not exist; <see cref="IamError.Forbidden"/> if the user is not allowed to do it.</exception>
     public Task UpdateUserPasswordAsync(string username, string password, CancellationToken cancellationToken = default) =>
-        UpdateUserSettingAsync(username, "password", CBORObject.FromObject(password), cancellationToken);
+        UpdateUserSettingAsync(username, "password", Cbor.Text(password), cancellationToken);
 
     /// <summary>Set a user's IAM <see href="https://docs.nabto.com/developer/guides/iam/intro.html">role</see>.</summary>
     /// <param name="username">The username.</param>
@@ -384,7 +383,7 @@ public sealed class IamClient
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <exception cref="IamException"><see cref="IamError.UserOrRoleDoesNotExist"/> if the user or the role does not exist; <see cref="IamError.Forbidden"/> if the user is not allowed to do it.</exception>
     public Task UpdateUserRoleAsync(string username, string role, CancellationToken cancellationToken = default) =>
-        UpdateUserSettingAsync(username, "role", CBORObject.FromObject(role), cancellationToken, on404: IamError.UserOrRoleDoesNotExist);
+        UpdateUserSettingAsync(username, "role", Cbor.Text(role), cancellationToken, on404: IamError.UserOrRoleDoesNotExist);
 
     /// <summary>Set a user's <see href="https://docs.nabto.com/developer/guides/security/token_based_access_control.html#sct-intro">Server Connect Token</see> (SCT).</summary>
     /// <param name="username">The username.</param>
@@ -392,7 +391,7 @@ public sealed class IamClient
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <exception cref="IamException"><see cref="IamError.UserDoesNotExist"/> if the user does not exist; <see cref="IamError.Forbidden"/> if the user is not allowed to do it.</exception>
     public Task UpdateUserSctAsync(string username, string sct, CancellationToken cancellationToken = default) =>
-        UpdateUserSettingAsync(username, "sct", CBORObject.FromObject(sct), cancellationToken);
+        UpdateUserSettingAsync(username, "sct", Cbor.Text(sct), cancellationToken);
 
     /// <summary>Rename a user.</summary>
     /// <param name="username">The current username.</param>
@@ -402,7 +401,7 @@ public sealed class IamClient
     /// <see cref="IamError.UsernameExists"/> if the new username is in use;
     /// <see cref="IamError.Forbidden"/> if the user is not allowed to do it.</exception>
     public Task UpdateUserUsernameAsync(string username, string newUsername, CancellationToken cancellationToken = default) =>
-        UpdateUserSettingAsync(username, "username", CBORObject.FromObject(newUsername), cancellationToken, on409: IamError.UsernameExists);
+        UpdateUserSettingAsync(username, "username", Cbor.Text(newUsername), cancellationToken, on409: IamError.UsernameExists);
 
     /// <summary>Set a user's display name.</summary>
     /// <param name="username">The username.</param>
@@ -410,7 +409,7 @@ public sealed class IamClient
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <exception cref="IamException"><see cref="IamError.UserDoesNotExist"/> if the user does not exist; <see cref="IamError.Forbidden"/> if the user is not allowed to do it.</exception>
     public Task UpdateUserDisplayNameAsync(string username, string displayName, CancellationToken cancellationToken = default) =>
-        UpdateUserSettingAsync(username, "display-name", CBORObject.FromObject(displayName), cancellationToken);
+        UpdateUserSettingAsync(username, "display-name", Cbor.Text(displayName), cancellationToken);
 
     /// <summary>Set a user's <see href="https://docs.nabto.com/developer/guides/push/intro.html">FCM</see> configuration.</summary>
     /// <param name="username">The username.</param>
@@ -420,7 +419,7 @@ public sealed class IamClient
     /// <exception cref="IamException"><see cref="IamError.UserDoesNotExist"/> if the user does not exist; <see cref="IamError.Forbidden"/> if the user is not allowed to do it.</exception>
     public Task UpdateUserFcmAsync(string username, string fcmProjectId, string fcmToken, CancellationToken cancellationToken = default)
     {
-        var fcm = CBORObject.NewMap().Add("ProjectId", fcmProjectId).Add("Token", fcmToken);
+        var fcm = Cbor.TextMap(("ProjectId", fcmProjectId), ("Token", fcmToken));
         return UpdateUserSettingAsync(username, "fcm", fcm, cancellationToken);
     }
 
@@ -433,11 +432,6 @@ public sealed class IamClient
     /// <see cref="IamError.Forbidden"/> if the user is not allowed to do it.</exception>
     public Task UpdateUserNotificationCategoriesAsync(string username, IEnumerable<string> categories, CancellationToken cancellationToken = default)
     {
-        var array = CBORObject.NewArray();
-        foreach (var c in categories)
-        {
-            array.Add(c);
-        }
-        return UpdateUserSettingAsync(username, "notification-categories", array, cancellationToken);
+        return UpdateUserSettingAsync(username, "notification-categories", Cbor.TextArray(categories), cancellationToken);
     }
 }
