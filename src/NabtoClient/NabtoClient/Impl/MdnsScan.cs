@@ -91,7 +91,7 @@ internal static class MdnsScan
         }
         try
         {
-            return JsonSerializer.Deserialize<Dictionary<string, string>>(json) ?? s_noTxtItems;
+            return JsonSerializer.Deserialize(json, JsonContext.Default.DictionaryStringString) ?? s_noTxtItems;
         }
         catch (JsonException)
         {

@@ -133,10 +133,8 @@ public class ConnectionTest
         connection.UpdateOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
         await connection.ConnectAsync();
         await connection.CloseAsync();
-        Assert.True(connected.Task.Wait(5000));
-        Assert.True(closed.Task.Wait(5000));
-        Assert.True(connected.Task.Result);
-        Assert.True(closed.Task.Result);
+        Assert.True(await connected.Task.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.True(await closed.Task.WaitAsync(TimeSpan.FromSeconds(5)));
     }
 
     [Fact]
@@ -193,7 +191,7 @@ public class ConnectionTest
     }
 
     [Fact]
-    public async void TestAsyncDoubleDisposalOk()
+    public async Task TestAsyncDoubleDisposalOk()
     {
         var client = NabtoClient.Create();
         var connection = client.CreateConnection(new ConnectionOptions());
@@ -277,7 +275,7 @@ public class ConnectionTest
         connection.UpdateOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey(), IgnoreDeviceNotAttached = true, ConnectTimeout = 30000 });
         using var cts = new CancellationTokenSource();
         var connectTask = connection.ConnectAsync(cts.Token);
-        Assert.True(waitingForAttach.Task.Wait(20000));
+        Assert.True(await waitingForAttach.Task.WaitAsync(TimeSpan.FromSeconds(20)));
         cts.Cancel();
         var ex = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => connectTask);
         Assert.Equal(cts.Token, ex.CancellationToken);
