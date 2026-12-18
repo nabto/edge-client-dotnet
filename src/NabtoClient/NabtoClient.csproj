@@ -19,20 +19,23 @@
     <InternalsVisibleTo Include="IamUtil.Tests" />
   </ItemGroup>
 
+  <!-- The SDK libraries, pinned by native_libraries/sdk.json, are copied to runtimes/<rid>/native/ in
+       the output of every app which references this project, where NativeLibraryResolver loads the
+       one for the running platform. A portable build gets every platform's library; a build with a
+       runtime identifier (dotnet publish -r) gets only that platform's. -->
+  <PropertyGroup>
+    <!-- Without this the SDK treats the library as platform-independent and doesn't pass the app's
+         runtime identifier to it, so a publish for one platform would get every library. -->
+    <IsRidAgnostic>false</IsRidAgnostic>
+    <NabtoRuntimesDir>$(MSBuildThisFileDirectory)..\..\native_libraries\runtimes\</NabtoRuntimesDir>
+    <NabtoRuntime Condition="'$(RuntimeIdentifier)' == 'linux-x64' Or '$(RuntimeIdentifier)' == 'linux-arm64' Or '$(RuntimeIdentifier)' == 'linux-arm' Or '$(RuntimeIdentifier)' == 'win-x64'">$(RuntimeIdentifier)</NabtoRuntime>
+    <NabtoRuntime Condition="'$(RuntimeIdentifier)' == 'osx-x64' Or '$(RuntimeIdentifier)' == 'osx-arm64'">osx</NabtoRuntime>
+  </PropertyGroup>
   <ItemGroup>
-    <Content Condition="$([MSBuild]::IsOSPlatform('Linux')) AND '$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)' == 'X64'" Include="..\..\native_libraries\lib\linux-x86_64\libnabto_client.so">
+    <Content Condition="'$(RuntimeIdentifier)' == ''" Include="$(NabtoRuntimesDir)**\native\*" Link="runtimes\%(RecursiveDir)%(Filename)%(Extension)">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <Content Condition="$([MSBuild]::IsOSPlatform('Linux')) AND '$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)' == 'Arm'" Include="..\..\native_libraries\lib\linux-armhf\libnabto_client.so">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
-    <Content Condition="$([MSBuild]::IsOSPlatform('Linux')) AND '$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)' == 'Arm64'" Include="..\..\native_libraries\lib\linux-arm64\libnabto_client.so">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
-    <Content Condition="$([MSBuild]::IsOSPlatform('Windows'))" Include="..\..\native_libraries\lib\windows-x86_64\nabto_client.dll">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
-    <Content Condition="$([MSBuild]::IsOSPlatform('OSX'))" Include="..\..\native_libraries\lib\macos-universal\libnabto_client.dylib">
+    <Content Condition="'$(NabtoRuntime)' != ''" Include="$(NabtoRuntimesDir)$(NabtoRuntime)\native\*" Link="runtimes\$(NabtoRuntime)\native\%(Filename)%(Extension)">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>

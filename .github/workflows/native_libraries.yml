@@ -1,0 +1,20 @@
+name: Native libraries
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    timeout-minutes: 10
+    name: Check native libraries against the manifest
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      # The committed SDK libraries are exactly those pinned by native_libraries/sdk.json. That the
+      # loaded library is the manifest's version is checked by NativeLibraryTest on every OS.
+      - name: Check native_libraries/ against sdk.json
+        run: python3 build-scripts/update_sdk.py check
