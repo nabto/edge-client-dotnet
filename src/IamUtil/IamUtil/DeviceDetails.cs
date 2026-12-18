@@ -4,35 +4,40 @@ namespace Nabto.Edge.ClientIam;
 public enum PairingMode
 {
     /// <summary>Allows any client to pair that knows the common open pairing password.</summary>
-    PASSWORD_OPEN,
+    PasswordOpen,
 
     /// <summary>Allows any client to pair that is on the same local network as the device.</summary>
-    LOCAL_OPEN,
+    LocalOpen,
 
     /// <summary>Allows an invited user to pair, ie a user that knows a username and the specific password for this user.</summary>
-    PASSWORD_INVITE,
+    PasswordInvite,
 
-    /// <summary>The as Local Open pairing mode - except that after the first user is paired, this pairing mode is disabled.</summary>
-    LOCAL_INITIAL
-};
+    /// <summary>The same as Local Open pairing - except that after the first user is paired, this pairing mode is disabled.</summary>
+    LocalInitial
+}
 
-/// <summary>This class describes a device, ie a C# object representation of the CBOR object return by the /iam/pairing CoAP endpoint
-/// https://docs.nabto.com/developer/api-reference/coap/iam/pairing.html</summary>
-public class DeviceDetails
+/// <summary>Describes a device: the CBOR object returned by the
+/// <see href="https://docs.nabto.com/developer/api-reference/coap/iam/pairing.html">/iam/pairing</see> CoAP endpoint.</summary>
+public sealed record DeviceDetails
 {
-    /// <summary>Pairing modes supported by the device.</summary>
-    public HashSet<PairingMode> Modes = new HashSet<PairingMode>();
+    /// <summary>Pairing modes available on this connection. Modes this library does not know are left out.</summary>
+    public IReadOnlySet<PairingMode> Modes { get; init; } = new HashSet<PairingMode>();
 
     /// <summary>Nabto Edge SDK version.</summary>
-    public string? NabtoVersion;
+    public string? NabtoVersion { get; init; }
+
     /// <summary>Application version as defined by the device.</summary>
-    public string? AppVersion;
+    public string? AppVersion { get; init; }
+
     /// <summary>Application name as defined by the device.</summary>
-    public string? AppName;
+    public string? AppName { get; init; }
+
     /// <summary>Nabto Edge device Product ID.</summary>
-    public string? ProductId;
+    public string? ProductId { get; init; }
+
     /// <summary>Nabto Edge device Device ID.</summary>
-    public string? DeviceId;
-    /// <summary>Friendly (readable) name assigned to this name.</summary>
-    public string? FriendlyName;
-};
+    public string? DeviceId { get; init; }
+
+    /// <summary>Friendly (readable) name of the device.</summary>
+    public string? FriendlyName { get; init; }
+}

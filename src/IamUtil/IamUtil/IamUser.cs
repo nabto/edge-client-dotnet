@@ -1,37 +1,34 @@
 namespace Nabto.Edge.ClientIam;
 
-/// <summary>This class represents <see href="https://docs.nabto.com/developer/guides/push/intro.html">Nabto Push FCM</see> configuration.</summary>
-public class Fcm
-{
-    /// <summary>FCM registration token for push notifications, identifying a specific client to receive notifications. See the <see href="https://docs.nabto.com/developer/guides/push/intro.html">Nabto Edge Push Intro</see>.</summary>
-    public string? Token { get; set; }
-    /// <summary>FCM project id push notifications. See the <see href="https://docs.nabto.com/developer/guides/push/intro.html">Nabto Edge Push Intro</see>.</summary>
-    public string? ProjectId { get; set; }
-}
+/// <summary>A user's <see href="https://docs.nabto.com/developer/guides/push/intro.html">Nabto Push FCM</see> configuration.</summary>
+/// <param name="ProjectId">The FCM project id.</param>
+/// <param name="Token">The FCM registration token, which identifies the client that receives the notifications.</param>
+public sealed record Fcm(string ProjectId, string Token);
 
-/// <summary>This class represents a Nabto Edge IAM user.</summary>
-public class IamUser
+/// <summary>A Nabto Edge IAM user.</summary>
+public sealed record IamUser
 {
     /// <summary>Username of the user.</summary>
-    public string? Username { get; set; }
+    public required string Username { get; init; }
+
     /// <summary>Display name of the user.</summary>
-    public string? DisplayName { get; set; }
+    public string? DisplayName { get; init; }
 
     /// <summary>Public key fingerprint of the user.</summary>
-    public string? Fingerprint { get; set; }
+    public string? Fingerprint { get; init; }
 
-    /// <summary>Password for the user (only for PUT operations).</summary>
-    public string? Password { get; set; }
+    /// <summary>Password for the user. Only used by <see cref="IamClient.CreateUserAsync"/>; the device never returns it.</summary>
+    public string? Password { get; init; }
 
-    /// <summary>Server Connect Token for user.</summary>
-    public string? Sct { get; set; }
+    /// <summary>Server Connect Token for the user.</summary>
+    public string? Sct { get; init; }
 
     /// <summary>The single role this user is assigned.</summary>
-    public string? Role { get; set; }
+    public string? Role { get; init; }
 
-    /// <summary>The <see cref="Fcm"/> configuration for the user.</summary>
-    public Fcm? Fcm { get; set; }
+    /// <summary>The <see cref="ClientIam.Fcm"/> configuration for the user.</summary>
+    public Fcm? Fcm { get; init; }
 
     /// <summary>The push notification categories the user is subscribed to.</summary>
-    public List<string>? NotificationCategories { get; set; }
+    public IReadOnlyList<string>? NotificationCategories { get; init; }
 }

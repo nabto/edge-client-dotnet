@@ -1,28 +1,32 @@
 namespace Nabto.Edge.ClientIam;
 
-using System.Text;
+using Nabto.Edge.Client;
 
-/// <summary>The IamException class is used to represent errors reported from the IAM CoAP interface on the Nabto Edge Embedded Device.</summary>
-public class IamException : Exception
+/// <summary>
+/// An IAM operation failed: the device rejected it, or its response could not be parsed. Failures of
+/// the connection itself are thrown as <see cref="NabtoException"/>; both derive from
+/// <see cref="NabtoEdgeException"/>.
+/// </summary>
+public class IamException : NabtoEdgeException
 {
-    /// <summary>Access the underlying Nabto Edge Client SDK error code.</summary>
+    /// <summary>Why the operation failed.</summary>
     public IamError Error { get; }
 
-    /// <summary>Create an exception, representing the underlying Nabto Edge Client SDK error code.</summary>
-    /// <param name="e">The error to represent</param>
-    public IamException(IamError e)
-        : base(e.ToString())
+    /// <summary>Create an exception for an IAM error.</summary>
+    /// <param name="error">The error.</param>
+    public IamException(IamError error)
+        : base(error.ToString())
     {
-        Error = e;
+        Error = error;
     }
 
-    /// <summary>Create an exception, representing the underlying Nabto Edge Client SDK error code.</summary>
-    /// <param name="message">A description of the exceptional condition</param>
-    /// <param name="e">The error to represent</param>
-    public IamException(string message, IamError e)
-        : base(message)
+    /// <summary>Create an exception for an IAM error.</summary>
+    /// <param name="message">A description of the failure.</param>
+    /// <param name="error">The error.</param>
+    /// <param name="innerException">The exception which caused this one, if any.</param>
+    public IamException(string message, IamError error, Exception? innerException = null)
+        : base(message, innerException)
     {
-        Error = e;
+        Error = error;
     }
-
-};
+}

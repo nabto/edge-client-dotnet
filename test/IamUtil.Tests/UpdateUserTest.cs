@@ -14,17 +14,17 @@ public class UpdateUserTest : LocalAllowAllIamFixture, IAsyncLifetime
     {
         await base.InitializeAsync();
 
-        await IamUtil.CreateUserAsync(_connection, new IamUser { Username = _testUser1 });
-        await IamUtil.CreateUserAsync(_connection, new IamUser { Username = _testUser2 });
+        await Iam.CreateUserAsync(new IamUser { Username = _testUser1 });
+        await Iam.CreateUserAsync(new IamUser { Username = _testUser2 });
     }
 
     [Fact]
     public async Task UpdateUserDisplayName()
     {
         var newDisplayName = TestUtil.RandomString(10);
-        await IamUtil.UpdateUserDisplayNameAsync(_connection, _testUser1, newDisplayName);
+        await Iam.UpdateUserDisplayNameAsync(_testUser1, newDisplayName);
 
-        var updatedUser = await IamUtil.GetUserAsync(_connection, _testUser1);
+        var updatedUser = await Iam.GetUserAsync(_testUser1);
 
         Assert.Equal(newDisplayName, updatedUser.DisplayName);
     }
@@ -34,9 +34,9 @@ public class UpdateUserTest : LocalAllowAllIamFixture, IAsyncLifetime
     {
         var projectId = TestUtil.RandomString(10);
         var token = TestUtil.RandomString(10);
-        await IamUtil.UpdateUserFcmAsync(_connection, _testUser1, projectId, token);
+        await Iam.UpdateUserFcmAsync(_testUser1, projectId, token);
 
-        var updatedUser = await IamUtil.GetUserAsync(_connection, _testUser1);
+        var updatedUser = await Iam.GetUserAsync(_testUser1);
 
         Assert.NotNull(updatedUser.Fcm);
         Assert.Equal(projectId, updatedUser.Fcm.ProjectId);
@@ -48,9 +48,9 @@ public class UpdateUserTest : LocalAllowAllIamFixture, IAsyncLifetime
     public async Task UpdateUserFingerprint()
     {
         var newFingerprint = TestUtil.RandomFingerprint();
-        await IamUtil.UpdateUserFingerprintAsync(_connection, _testUser1, newFingerprint);
+        await Iam.UpdateUserFingerprintAsync(_testUser1, newFingerprint);
 
-        var updatedUser = await IamUtil.GetUserAsync(_connection, _testUser1);
+        var updatedUser = await Iam.GetUserAsync(_testUser1);
 
         Assert.Equal(newFingerprint, updatedUser.Fingerprint);
     }
@@ -59,20 +59,20 @@ public class UpdateUserTest : LocalAllowAllIamFixture, IAsyncLifetime
     public async Task UpdateUserFingerprintConflict()
     {
         var newFingerprint = TestUtil.RandomFingerprint();
-        await IamUtil.UpdateUserFingerprintAsync(_connection, _testUser1, newFingerprint);
+        await Iam.UpdateUserFingerprintAsync(_testUser1, newFingerprint);
 
-        IamException e = await Assert.ThrowsAsync<IamException>(async () => { await IamUtil.UpdateUserFingerprintAsync(_connection, _testUser2, newFingerprint); });
+        IamException e = await Assert.ThrowsAsync<IamException>(async () => { await Iam.UpdateUserFingerprintAsync(_testUser2, newFingerprint); });
 
-        Assert.Equal(IamError.FINGERPRINT_IN_USE, e.Error);
+        Assert.Equal(IamError.FingerprintInUse, e.Error);
     }
 
 
     [Fact]
     public async Task UpdateUserNotificationCategories()
     {
-        await IamUtil.UpdateUserNotificationCategoriesAsync(_connection, _testUser1, new List<string> { });
+        await Iam.UpdateUserNotificationCategoriesAsync(_testUser1, new List<string> { });
 
-        var user = await IamUtil.GetUserAsync(_connection, _testUser1);
+        var user = await Iam.GetUserAsync(_testUser1);
 
         Assert.NotNull(user.NotificationCategories);
         Assert.Empty(user.NotificationCategories);
@@ -82,25 +82,25 @@ public class UpdateUserTest : LocalAllowAllIamFixture, IAsyncLifetime
     public async Task UpdateUserPassword()
     {
         var password = TestUtil.RandomString(16);
-        await IamUtil.UpdateUserPasswordAsync(_connection, _testUser1, password);
+        await Iam.UpdateUserPasswordAsync(_testUser1, password);
     }
 
     [Fact]
     public async Task UpdateUserRole_NonExisisting()
     {
         var role = TestUtil.RandomString(10);
-        var e = await Assert.ThrowsAsync<IamException>(async () => { await IamUtil.UpdateUserRoleAsync(_connection, _testUser1, role); });
+        var e = await Assert.ThrowsAsync<IamException>(async () => { await Iam.UpdateUserRoleAsync(_testUser1, role); });
 
-        Assert.Equal(IamError.USER_OR_ROLE_DOES_NOT_EXISTS, e.Error);
+        Assert.Equal(IamError.UserOrRoleDoesNotExist, e.Error);
     }
 
     [Fact]
     public async Task UpdateUserRole()
     {
-        var roles = await IamUtil.GetRolesAsync(_connection);
+        var roles = await Iam.GetRolesAsync();
         var role = roles[0];
-        await IamUtil.UpdateUserRoleAsync(_connection, _testUser1, role);
-        var user = await IamUtil.GetUserAsync(_connection, _testUser1);
+        await Iam.UpdateUserRoleAsync(_testUser1, role);
+        var user = await Iam.GetUserAsync(_testUser1);
         Assert.Equal(role, user.Role);
     }
 
@@ -108,8 +108,8 @@ public class UpdateUserTest : LocalAllowAllIamFixture, IAsyncLifetime
     public async Task UpdateUserSct()
     {
         var sct = TestUtil.RandomString(16);
-        await IamUtil.UpdateUserSctAsync(_connection, _testUser1, sct);
-        var user = await IamUtil.GetUserAsync(_connection, _testUser1);
+        await Iam.UpdateUserSctAsync(_testUser1, sct);
+        var user = await Iam.GetUserAsync(_testUser1);
         Assert.Equal(sct, user.Sct);
     }
 
@@ -117,16 +117,16 @@ public class UpdateUserTest : LocalAllowAllIamFixture, IAsyncLifetime
     public async Task UpdateUserUsernameAsync()
     {
         var newUsername = TestUtil.UniqueUsername();
-        await IamUtil.UpdateUserUsernameAsync(_connection, _testUser1, newUsername);
-        var user = await IamUtil.GetUserAsync(_connection, newUsername);
+        await Iam.UpdateUserUsernameAsync(_testUser1, newUsername);
+        var user = await Iam.GetUserAsync(newUsername);
         Assert.Equal(newUsername, user.Username);
     }
 
     [Fact]
     public async Task UpdateUserUsernameNotUniqueAsync()
     {
-        var e = await Assert.ThrowsAsync<IamException>(async () => { await IamUtil.UpdateUserUsernameAsync(_connection, _testUser1, _testUser2); });
-        Assert.Equal(IamError.USERNAME_EXISTS, e.Error);
+        var e = await Assert.ThrowsAsync<IamException>(async () => { await Iam.UpdateUserUsernameAsync(_testUser1, _testUser2); });
+        Assert.Equal(IamError.UsernameExists, e.Error);
     }
 
 

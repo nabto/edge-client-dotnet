@@ -7,15 +7,15 @@ public class CreateUserTest : LocalAllowAllIamFixture
     public async void CreateUser()
     {
         var username = TestUtil.UniqueUsername();
-        await IamUtil.CreateUserAsync(_connection, new IamUser { Username = username });
+        await Iam.CreateUserAsync(new IamUser { Username = username });
 
         // ensure we are not paired
-        IamException ex = await Assert.ThrowsAsync<IamException>(async () => { await IamUtil.GetCurrentUserAsync(_connection); });
-        Assert.Equal(IamError.USER_DOES_NOT_EXIST, ex.Error);
+        IamException ex = await Assert.ThrowsAsync<IamException>(async () => { await Iam.GetCurrentUserAsync(); });
+        Assert.Equal(IamError.UserDoesNotExist, ex.Error);
 
-        await IamUtil.UpdateUserFingerprintAsync(_connection, username, _connection.ClientFingerprint);
+        await Iam.UpdateUserFingerprintAsync(username, _connection.ClientFingerprint);
 
-        var user = await IamUtil.GetCurrentUserAsync(_connection);
+        var user = await Iam.GetCurrentUserAsync();
         Assert.Equal(username, user.Username);
     }
 }

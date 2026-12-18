@@ -7,7 +7,7 @@ public class DeviceDetailsTest : LocalAllowAllIamFixture
     [Fact]
     public async Task GetDeviceDetails()
     {
-        var details = await IamUtil.GetDeviceDetailsAsync(_connection);
+        var details = await Iam.GetDeviceDetailsAsync();
         Assert.NotNull(details.AppName);
         //Assert.NotNull(details.AppVersion); // AppVersion is not set in default tunnel
         Assert.NotNull(details.DeviceId);
@@ -21,9 +21,9 @@ public class DeviceDetailsTest : LocalAllowAllIamFixture
     public async Task SetDeviceFriendlyName()
     {
         var displayName = TestUtil.RandomString(16);
-        await IamUtil.UpdateDeviceFriendlyNameAsync(_connection, displayName);
+        await Iam.UpdateDeviceFriendlyNameAsync(displayName);
 
-        var details = await IamUtil.GetDeviceDetailsAsync(_connection);
+        var details = await Iam.GetDeviceDetailsAsync();
 
         Assert.Equal(displayName, details.FriendlyName);
     }

@@ -11,34 +11,34 @@ using PeterO.Cbor;
 [Trait("Category", "Regression")]
 public class RegressionTest
 {
-    [KnownFailingFact("B20", "P3.5")]
+    [Fact]
     [Trait("Regression", "B20")]
     public async Task UsernameIsOnePathSegment()
     {
         var connection = new FakeConnection(new FakeCoapResponse(404));
-        var ex = await Assert.ThrowsAsync<IamException>(() => IamUtil.GetUserAsync(connection, "a/role"));
-        Assert.Equal(IamError.USER_DOES_NOT_EXIST, ex.Error);
+        var ex = await Assert.ThrowsAsync<IamException>(() => new IamClient(connection).GetUserAsync("a/role"));
+        Assert.Equal(IamError.UserDoesNotExist, ex.Error);
         Assert.Equal("/iam/users/a%2Frole", connection.LastPath);
     }
 
-    [KnownFailingFact("B21", "P3.5")]
+    [Fact]
     [Trait("Regression", "B21")]
     public async Task MalformedCborIsCannotParseResponse()
     {
         // 0xff (a CBOR "break" without an indefinite-length item) is not valid CBOR.
         var connection = new FakeConnection(new FakeCoapResponse(205, CoapContentFormat.ApplicationCbor, new byte[] { 0xff }));
-        var ex = await Assert.ThrowsAsync<IamException>(() => IamUtil.GetCurrentUserAsync(connection));
-        Assert.Equal(IamError.CANNOT_PARSE_RESPONSE, ex.Error);
+        var ex = await Assert.ThrowsAsync<IamException>(() => new IamClient(connection).GetCurrentUserAsync());
+        Assert.Equal(IamError.CannotParseResponse, ex.Error);
     }
 
-    [KnownFailingFact("B21", "P3.5")]
+    [Fact]
     [Trait("Regression", "B21")]
     public async Task UserWithoutUsernameIsCannotParseResponse()
     {
         var payload = CBORObject.NewMap().Add("Role", "Administrator").EncodeToBytes();
         var connection = new FakeConnection(new FakeCoapResponse(205, CoapContentFormat.ApplicationCbor, payload));
-        var ex = await Assert.ThrowsAsync<IamException>(() => IamUtil.GetCurrentUserAsync(connection));
-        Assert.Equal(IamError.CANNOT_PARSE_RESPONSE, ex.Error);
+        var ex = await Assert.ThrowsAsync<IamException>(() => new IamClient(connection).GetCurrentUserAsync());
+        Assert.Equal(IamError.CannotParseResponse, ex.Error);
     }
 }
 
@@ -52,11 +52,11 @@ public class CreateUserRollbackRegressionTest : LocalAllowAllIamFixture
         var username = TestUtil.UniqueUsername();
         // The user is created first; the invalid fingerprint is rejected by a later request.
         var ex = await Assert.ThrowsAsync<IamException>(() =>
-            IamUtil.CreateUserAsync(_connection, new IamUser { Username = username, Fingerprint = "not-a-fingerprint" }));
-        Assert.Equal(IamError.INVALID_INPUT, ex.Error);
+            Iam.CreateUserAsync(new IamUser { Username = username, Fingerprint = "not-a-fingerprint" }));
+        Assert.Equal(IamError.InvalidInput, ex.Error);
 
-        var getEx = await Assert.ThrowsAsync<IamException>(() => IamUtil.GetUserAsync(_connection, username));
-        Assert.Equal(IamError.USER_DOES_NOT_EXIST, getEx.Error);
+        var getEx = await Assert.ThrowsAsync<IamException>(() => Iam.GetUserAsync(username));
+        Assert.Equal(IamError.UserDoesNotExist, getEx.Error);
     }
 }
 
@@ -78,7 +78,7 @@ public class LeakRegressionTest : LocalAllowAllIamFixture
         var baseline = LiveNativeObjects.Handles;
         for (int i = 0; i < 5; i++)
         {
-            await IamUtil.GetDeviceDetailsAsync(_connection);
+            await Iam.GetDeviceDetailsAsync();
         }
         await LiveNativeObjectsAssert.HandlesFreedAsync(baseline);
     }
@@ -95,6 +95,9 @@ internal sealed class FakeConnection : INabtoConnection
     }
 
     public string? LastPath { get; private set; }
+    public CoapMethod? LastMethod { get; private set; }
+    public byte[]? LastPayload { get; private set; }
+    public CancellationToken LastCancellationToken { get; private set; }
 
 #pragma warning disable CS0067 // never raised
     public event EventHandler<ConnectionEventArgs>? StateChanged;
@@ -105,6 +108,9 @@ internal sealed class FakeConnection : INabtoConnection
         CoapContentFormat? contentFormat = null, CancellationToken cancellationToken = default)
     {
         LastPath = path;
+        LastMethod = method;
+        LastPayload = payload.ToArray();
+        LastCancellationToken = cancellationToken;
         return Task.FromResult(_response.ToResponse());
     }
 

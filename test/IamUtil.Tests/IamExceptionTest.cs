@@ -10,8 +10,8 @@ public class IamExceptionTest : LocalAllowAllIamFixture
     public async Task exceptionHasMeaningFullMessage()
     {
         var username = await CreateDefaultUser();
-        IamException exception = await Assert.ThrowsAsync<IamException>(async () => { await IamUtil.UpdateUserNotificationCategoriesAsync(_connection, username, new List<string> { "nonexisting_category" }); });
-        Assert.Equal(IamError.INVALID_INPUT, exception.Error);
+        IamException exception = await Assert.ThrowsAsync<IamException>(async () => { await Iam.UpdateUserNotificationCategoriesAsync(username, new List<string> { "nonexisting_category" }); });
+        Assert.Equal(IamError.InvalidInput, exception.Error);
         Assert.True(Regex.IsMatch(exception.Message, @"One or more categories are invalid", RegexOptions.IgnoreCase));
     }
 }

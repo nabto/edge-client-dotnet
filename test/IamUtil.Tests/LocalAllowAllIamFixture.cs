@@ -11,6 +11,9 @@ public class LocalAllowAllIamFixture : IAsyncLifetime, IDisposable
     protected Nabto.Edge.Client.INabtoClient _client;
     protected INabtoConnection _connection;
 
+    // A new IamClient each time, because a failed first connect replaces _connection.
+    protected IamClient Iam => new(_connection);
+
     protected Nabto.Edge.Client.Tests.TestDeviceRunner _testDevice = new TestDeviceRunner();
 
     private readonly string _privateKey;
@@ -69,7 +72,7 @@ public class LocalAllowAllIamFixture : IAsyncLifetime, IDisposable
     public async Task<string> CreateDefaultUser()
     {
         var username = TestUtil.UniqueUsername();
-        await IamUtil.CreateUserAsync(_connection, new IamUser { Username = username, Role = "Administrator", DisplayName = "displayname", Fingerprint = _connection.ClientFingerprint });
+        await Iam.CreateUserAsync(new IamUser { Username = username, Role = "Administrator", DisplayName = "displayname", Fingerprint = _connection.ClientFingerprint });
         return username;
     }
 }

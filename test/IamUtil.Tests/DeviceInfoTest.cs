@@ -9,14 +9,14 @@ public class DeviceInfoTest : LocalAllowAllIamFixture
     public async Task ListRoles()
     {
 
-        var roles = await IamUtil.GetRolesAsync(_connection);
+        var roles = await Iam.GetRolesAsync();
         Assert.True(roles.Count > 0);
     }
 
     [Fact]
     public async Task ListNotificationCategories()
     {
-        var categories = await IamUtil.GetNotificationCategoriesAsync(_connection);
+        var categories = await Iam.GetNotificationCategoriesAsync();
         Assert.Empty(categories);
     }
 }

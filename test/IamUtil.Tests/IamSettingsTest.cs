@@ -8,7 +8,7 @@ public class IamSettingsTest : LocalAllowAllIamFixture
     [Fact]
     public async Task GetIamSettings()
     {
-        var iamSettings = await IamUtil.GetIamSettingsAsync(_connection);
+        var iamSettings = await Iam.GetIamSettingsAsync();
 
         Assert.NotNull(iamSettings.LocalOpenPairing);
         Assert.NotNull(iamSettings.PasswordInvitePairing);
@@ -22,22 +22,22 @@ public class IamSettingsTest : LocalAllowAllIamFixture
     {
 
         // TODO This disables pairing modes which other tests are using.
-        // await IamUtil.UpdateIamSettingsLocalOpenPairingAsync(_connection, false);
-        // await IamUtil.UpdateIamSettingsPasswordInvitePairingAsync(_connection, false);
-        // await IamUtil.UpdateIamSettingsPasswordOpenPairingAsync(_connection, false);
+        // await Iam.UpdateIamSettingsLocalOpenPairingAsync(false);
+        // await Iam.UpdateIamSettingsPasswordInvitePairingAsync(false);
+        // await Iam.UpdateIamSettingsPasswordOpenPairingAsync(false);
 
-        // var iamSettings = await IamUtil.GetIamSettingsAsync(_connection);
+        // var iamSettings = await Iam.GetIamSettingsAsync();
         // Assert.False(iamSettings.LocalOpenPairing);
         // Assert.False(iamSettings.PasswordOpenPairing);
         // Assert.False(iamSettings.PasswordInvitePairing);
 
 
-        await IamUtil.UpdateIamSettingsLocalOpenPairingAsync(_connection, true);
-        await IamUtil.UpdateIamSettingsPasswordInvitePairingAsync(_connection, true);
-        await IamUtil.UpdateIamSettingsPasswordOpenPairingAsync(_connection, true);
+        await Iam.UpdateIamSettingsLocalOpenPairingAsync(true);
+        await Iam.UpdateIamSettingsPasswordInvitePairingAsync(true);
+        await Iam.UpdateIamSettingsPasswordOpenPairingAsync(true);
 
 
-        var iamSettings = await IamUtil.GetIamSettingsAsync(_connection);
+        var iamSettings = await Iam.GetIamSettingsAsync();
         Assert.True(iamSettings.LocalOpenPairing);
         Assert.True(iamSettings.PasswordOpenPairing);
         Assert.True(iamSettings.PasswordInvitePairing);

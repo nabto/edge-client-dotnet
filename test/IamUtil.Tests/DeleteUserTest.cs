@@ -14,22 +14,22 @@ public class DeleteUserTest : LocalAllowAllIamFixture, IAsyncLifetime
     {
         await base.InitializeAsync();
 
-        await IamUtil.CreateUserAsync(_connection, new IamUser { Username = _testUser1 });
+        await Iam.CreateUserAsync(new IamUser { Username = _testUser1 });
     }
 
     [Fact]
     public async Task DeleteUser()
     {
-        await IamUtil.DeleteUserAsync(_connection, _testUser1);
+        await Iam.DeleteUserAsync(_testUser1);
 
-        var e = await Assert.ThrowsAsync<IamException>(async () => await IamUtil.GetUserAsync(_connection, _testUser1));
-        Assert.Equal(IamError.USER_DOES_NOT_EXIST, e.Error);
+        var e = await Assert.ThrowsAsync<IamException>(async () => await Iam.GetUserAsync(_testUser1));
+        Assert.Equal(IamError.UserDoesNotExist, e.Error);
     }
 
     [Fact]
     public async Task DeleteUser_NonExisting()
     {
-        var e = await Assert.ThrowsAsync<IamException>(async () => { await IamUtil.DeleteUserAsync(_connection, "nonexisting"); });
-        Assert.Equal(IamError.USER_DOES_NOT_EXIST, e.Error);
+        var e = await Assert.ThrowsAsync<IamException>(async () => { await Iam.DeleteUserAsync("nonexisting"); });
+        Assert.Equal(IamError.UserDoesNotExist, e.Error);
     }
 }

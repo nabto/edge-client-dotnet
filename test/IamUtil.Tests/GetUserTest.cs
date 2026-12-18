@@ -10,7 +10,7 @@ public class GetUserTest : LocalAllowAllIamFixture
     {
         var username = await CreateDefaultUser();
 
-        var user = await IamUtil.GetCurrentUserAsync(_connection);
+        var user = await Iam.GetCurrentUserAsync();
         Assert.Equal(user.Username, username);
         Assert.NotNull(user.Role);
         Assert.NotNull(user.Sct);
