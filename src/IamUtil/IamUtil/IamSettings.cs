@@ -1,25 +1,24 @@
 namespace Nabto.Edge.ClientIam;
 
 /// <summary>
-/// <para>This class represents the Nabto Edge IAM configuration on a Nabto Edge device.</para>
+/// <para>The Nabto Edge IAM configuration on a Nabto Edge device.</para>
 /// <para>Note that this may be different than what is observed through a <see cref="DeviceDetails"/> instance: IamSettings represents the global configuration on the device; <see cref="DeviceDetails"/>
 /// represents the IAM state for a specific connection where e.g. some pairing modes may have been disabled.</para>
 /// </summary>
-public class IamSettings
+public sealed record IamSettings
 {
     /// <summary>Is password open pairing enabled?</summary>
-    public bool? PasswordOpenPairing;
+    public bool? PasswordOpenPairing { get; init; }
 
     /// <summary>Is password invite pairing enabled?</summary>
-    public bool? PasswordInvitePairing;
+    public bool? PasswordInvitePairing { get; init; }
 
     /// <summary>Is local open pairing enabled?</summary>
-    public bool? LocalOpenPairing;
+    public bool? LocalOpenPairing { get; init; }
 
-    /// <summary>Is password invite pairing enabled?</summary>
-    public string? PasswordOpenSct;
+    /// <summary>The Server Connect Token for password open pairing.</summary>
+    public string? PasswordOpenSct { get; init; }
 
-    /// <summary>Is password invite pairing enabled?</summary>
-    public string? PasswordOpenPassword;
-
+    /// <summary>The password for password open pairing.</summary>
+    public string? PasswordOpenPassword { get; init; }
 }

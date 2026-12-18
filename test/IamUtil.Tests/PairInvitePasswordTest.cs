@@ -13,7 +13,7 @@ public class PairInvitePasswordTest : LocalAllowAllIamFixture
 
         var username = TestUtil.UniqueUsername();
         string password = "supersecret";
-        await IamUtil.CreateUserAsync(_connection, new IamUser { Username = username, Password = password, Role = "Administrator" });
+        await Iam.CreateUserAsync(new IamUser { Username = username, Password = password, Role = "Administrator" });
 
         var c = _client.CreateConnection(new ConnectionOptions());
         c.UpdateOptions(GetConnectionOptions());
@@ -21,9 +21,9 @@ public class PairInvitePasswordTest : LocalAllowAllIamFixture
 
         await c.ConnectAsync();
 
-        await IamUtil.PairPasswordInviteAsync(c, username, password);
+        await new IamClient(c).PairPasswordInviteAsync(username, password);
 
-        var user = await IamUtil.GetCurrentUserAsync(c);
+        var user = await new IamClient(c).GetCurrentUserAsync();
         Assert.Equal(username, user.Username);
     }
 }

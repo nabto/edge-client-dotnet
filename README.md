@@ -36,6 +36,16 @@ var response = await connection.CoapAsync(CoapMethod.Get, "/path");
 Console.WriteLine(System.Text.Encoding.UTF8.GetString(response.Payload.Span));
 ```
 
+The IAM library (`src/IamUtil`) pairs with a device and manages its users over a
+connection:
+```
+using Nabto.Edge.ClientIam;
+
+var iam = new IamClient(connection);
+await iam.PairPasswordOpenAsync("alice", "open-pairing-password");
+var me = await iam.GetCurrentUserAsync();
+```
+
 
 # Testing of the code.
 
