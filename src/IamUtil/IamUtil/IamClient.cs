@@ -249,9 +249,21 @@ public sealed class IamClient
     }
 
     /// <summary>
-    /// Create a user. The device creates the user from the username; every other property which is set
+    /// The key in <see cref="Exception.Data"/> of the exception thrown by <see cref="CreateUserAsync"/>
+    /// under which the exception of a failed rollback is stored.
+    /// </summary>
+    public const string RollbackFailureKey = "Nabto.Edge.ClientIam.RollbackFailure";
+
+    /// <summary>
+    /// <para>Create a user. The device creates the user from the username; every other property which is set
     /// is then set with its own request, in the order display name, FCM, notification categories,
-    /// SCT, password, role and fingerprint.
+    /// SCT, password, role and fingerprint.</para>
+    ///
+    /// <para>If setting a property fails or the call is cancelled after the user was created, the user is
+    /// deleted again, so a failed call leaves no half-created user, and the original exception is
+    /// rethrown. The deletion is not cancellable. If it fails too, the user is left on the device and
+    /// the exception of the deletion is stored in the thrown exception's <see cref="Exception.Data"/>
+    /// under <see cref="RollbackFailureKey"/>.</para>
     /// </summary>
     /// <param name="user">The user to create.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
@@ -270,6 +282,26 @@ public sealed class IamClient
         }
         Responses.CheckStatus(response);
 
+        try
+        {
+            await SetUserPropertiesAsync(user, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception e)
+        {
+            try
+            {
+                await DeleteUserAsync(user.Username, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception rollbackFailure)
+            {
+                e.Data[RollbackFailureKey] = rollbackFailure;
+            }
+            throw;
+        }
+    }
+
+    private async Task SetUserPropertiesAsync(IamUser user, CancellationToken cancellationToken)
+    {
         if (user.DisplayName != null)
         {
             await UpdateUserDisplayNameAsync(user.Username, user.DisplayName, cancellationToken).ConfigureAwait(false);

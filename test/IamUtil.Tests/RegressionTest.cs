@@ -45,7 +45,7 @@ public class RegressionTest
 [Trait("Category", "Regression")]
 public class CreateUserRollbackRegressionTest : LocalAllowAllIamFixture
 {
-    [KnownFailingFact("B22", "P3.3")]
+    [Fact]
     [Trait("Regression", "B22")]
     public async Task FailedCreateUserLeavesNoUser()
     {
@@ -84,15 +84,20 @@ public class LeakRegressionTest : LocalAllowAllIamFixture
     }
 }
 
-/// <summary>A connection which records the CoAP requests made on it and answers them all with one response.</summary>
+/// <summary>
+/// A connection which records the CoAP requests made on it and answers them with the given responses
+/// in order, repeating the last one.
+/// </summary>
 internal sealed class FakeConnection : INabtoConnection
 {
-    private readonly FakeCoapResponse _response;
+    private readonly FakeCoapResponse[] _responses;
 
-    public FakeConnection(FakeCoapResponse response)
+    public FakeConnection(params FakeCoapResponse[] responses)
     {
-        _response = response;
+        _responses = responses;
     }
+
+    public List<(CoapMethod Method, string Path)> Requests { get; } = new();
 
     public string? LastPath { get; private set; }
     public CoapMethod? LastMethod { get; private set; }
@@ -111,7 +116,9 @@ internal sealed class FakeConnection : INabtoConnection
         LastMethod = method;
         LastPayload = payload.ToArray();
         LastCancellationToken = cancellationToken;
-        return Task.FromResult(_response.ToResponse());
+        var response = _responses[Math.Min(Requests.Count, _responses.Length - 1)];
+        Requests.Add((method, path));
+        return Task.FromResult(response.ToResponse());
     }
 
     public ConnectionOptions Options => throw new NotImplementedException();

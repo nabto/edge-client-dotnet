@@ -59,6 +59,46 @@ public class IamClientTest
     }
 
     [Fact]
+    public async Task AFailedCreateUserDeletesTheUser()
+    {
+        // Created, display name set, role rejected, deleted.
+        var connection = new FakeConnection(new FakeCoapResponse(201), new FakeCoapResponse(204), new FakeCoapResponse(404), new FakeCoapResponse(202));
+        var ex = await Assert.ThrowsAsync<IamException>(() =>
+            new IamClient(connection).CreateUserAsync(new IamUser { Username = "a/b", DisplayName = "A", Role = "nope" }));
+        Assert.Equal(IamError.UserOrRoleDoesNotExist, ex.Error);
+        Assert.False(ex.Data.Contains(IamClient.RollbackFailureKey));
+        Assert.Equal(new[]
+        {
+            (CoapMethod.Post, "/iam/users"),
+            (CoapMethod.Put, "/iam/users/a%2Fb/display-name"),
+            (CoapMethod.Put, "/iam/users/a%2Fb/role"),
+            (CoapMethod.Delete, "/iam/users/a%2Fb"),
+        }, connection.Requests);
+    }
+
+    [Fact]
+    public async Task AFailedRollbackIsAttachedToTheOriginalException()
+    {
+        // Created, fingerprint rejected, delete forbidden.
+        var connection = new FakeConnection(new FakeCoapResponse(201), new FakeCoapResponse(409), new FakeCoapResponse(403));
+        var ex = await Assert.ThrowsAsync<IamException>(() =>
+            new IamClient(connection).CreateUserAsync(new IamUser { Username = "u", Fingerprint = "f" }));
+        Assert.Equal(IamError.FingerprintInUse, ex.Error);
+        var rollbackFailure = Assert.IsType<IamException>(ex.Data[IamClient.RollbackFailureKey]);
+        Assert.Equal(IamError.Forbidden, rollbackFailure.Error);
+    }
+
+    [Fact]
+    public async Task ACreateUserWhichFailsToCreateDeletesNothing()
+    {
+        var connection = new FakeConnection(new FakeCoapResponse(409));
+        var ex = await Assert.ThrowsAsync<IamException>(() =>
+            new IamClient(connection).CreateUserAsync(new IamUser { Username = "u", Role = "r" }));
+        Assert.Equal(IamError.UsernameExists, ex.Error);
+        Assert.Single(connection.Requests);
+    }
+
+    [Fact]
     public async Task UserIsDecoded()
     {
         var payload = CBORObject.NewMap()
