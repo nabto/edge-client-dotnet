@@ -3,13 +3,13 @@ using System.Formats.Cbor;
 
 public class DeviceData
 {
-    public List<string> Modes { get; set; }
-    public string NabtoVersion { get; set; }
-    public string AppVersion { get; set; }
-    public string AppName { get; set; }
-    public string ProductId { get; set; }
-    public string DeviceId { get; set; }
-    public string FriendlyName { get; set; }
+    public List<string> Modes { get; set; } = new();
+    public string NabtoVersion { get; set; } = "";
+    public string AppVersion { get; set; } = "";
+    public string AppName { get; set; } = "";
+    public string ProductId { get; set; } = "";
+    public string DeviceId { get; set; } = "";
+    public string FriendlyName { get; set; } = "";
 }
 
 public class GetDeviceInfoCoapRequest : AbstractCommand
@@ -30,27 +30,27 @@ public class GetDeviceInfoCoapRequest : AbstractCommand
             Console.WriteLine("Invalid id '{0}'", args[0]);
             return;
         }
-        Connection connection;
+        INabtoConnection connection;
         if (!_connectionManager.GetConnection(id, out connection))
         {
             Console.WriteLine("No connection with id: {0}", id);
             return;
         }
 
-        AsyncInvoker invoker = new AsyncInvoker(connection, "GET", "/iam/pairing");
-        invoker.ExecuteAsync().Wait();
+        AsyncInvoker invoker = new AsyncInvoker(connection, CoapMethod.Get, "/iam/pairing");
+        invoker.ExecuteAsync().GetAwaiter().GetResult();
     }
 
 
-    // to exercise coap request's async disposable
+    // Invokes the request asynchronously.
     public class AsyncInvoker
     {
 
-        Connection _connection;
-        string _method;
+        INabtoConnection _connection;
+        CoapMethod _method;
         string _path;
 
-        public AsyncInvoker(Connection connection, string method, string path)
+        public AsyncInvoker(INabtoConnection connection, CoapMethod method, string path)
         {
             _connection = connection;
             _method = method;
@@ -59,29 +59,24 @@ public class GetDeviceInfoCoapRequest : AbstractCommand
 
         public async Task ExecuteAsync()
         {
-            await using (var request = _connection.CreateCoapRequest(_method, _path))
+            try
             {
-                try
-                {
-                    var response = await request.ExecuteAsync();
-                    var status = response.GetResponseStatusCode();
-                    var format = response.GetResponseContentFormat();
-                    Console.WriteLine($"Successfully invoked CoAP request, response status is [{status}]. Trying to decode payload.");
-                    var data = DeserializeDeviceData(response.GetResponsePayload());
-                    Console.WriteLine("Got device info:");
-                    Console.WriteLine($"  Nabto version: {data.NabtoVersion}");
-                    Console.WriteLine($"  App version: {data.AppVersion}");
-                    Console.WriteLine($"  App name: {data.AppName}");
-                    Console.WriteLine($"  Product id: {data.ProductId}");
-                    Console.WriteLine($"  Device id: {data.DeviceId}");
-                    Console.WriteLine($"  Friendly name: {data.FriendlyName}");
-                    Console.WriteLine($"  Pairing Modes: {string.Join(", ", data.Modes)}");
-                }
-                catch (Exception e)
-                {
-                    Console.WriteLine("Failed to invoke CoAP on device: {0}", e.Message);
-                    return;
-                }
+                var response = await _connection.CoapAsync(_method, _path);
+                Console.WriteLine($"Successfully invoked CoAP request, response status is [{response.StatusCode}]. Trying to decode payload.");
+                var data = DeserializeDeviceData(response.Payload);
+                Console.WriteLine("Got device info:");
+                Console.WriteLine($"  Nabto version: {data.NabtoVersion}");
+                Console.WriteLine($"  App version: {data.AppVersion}");
+                Console.WriteLine($"  App name: {data.AppName}");
+                Console.WriteLine($"  Product id: {data.ProductId}");
+                Console.WriteLine($"  Device id: {data.DeviceId}");
+                Console.WriteLine($"  Friendly name: {data.FriendlyName}");
+                Console.WriteLine($"  Pairing Modes: {string.Join(", ", data.Modes)}");
+            }
+            catch (Exception e)
+            {
+                Console.WriteLine("Failed to invoke CoAP on device: {0}", e.Message);
+                return;
             }
         }
 
@@ -108,7 +103,7 @@ public class GetDeviceInfoCoapRequest : AbstractCommand
             return result;
         }
 
-        private static DeviceData DeserializeDeviceData(byte[] cbor)
+        private static DeviceData DeserializeDeviceData(ReadOnlyMemory<byte> cbor)
         {
             CborReader reader = new CborReader(cbor);
             var data = new DeviceData();

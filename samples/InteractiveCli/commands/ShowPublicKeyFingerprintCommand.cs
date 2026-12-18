@@ -20,11 +20,11 @@ public class ShowPublicKeyFingerprintCommand : AbstractCommand
             Console.WriteLine("Invalid id '{0}'", args[0]);
             return;
         }
-        Connection connection;
+        INabtoConnection connection;
         if (!_connectionManager.GetConnection(id, out connection)) {
             Console.WriteLine("No connection with id: {0}", id);
             return;
         }
-        Console.WriteLine(connection.GetClientFingerprint());
+        Console.WriteLine(connection.ClientFingerprint);
     }
 }

@@ -55,7 +55,7 @@ public class CommandInvoker
         {
             Console.Write("> ");
             var line = Console.ReadLine();
-            if (line == "exit")
+            if (line == null || line == "exit")
             {
                 break;
             }
