@@ -52,6 +52,10 @@ internal static unsafe partial class NativeMethods
     [LibraryImport(Library)]
     internal static partial int nabto_client_set_log_callback(ClientHandle client, delegate* unmanaged[Cdecl]<IntPtr, IntPtr, void> callback, IntPtr userData);
 
+    // For ClientHandle.Free, where the handle is already closed.
+    [LibraryImport(Library, EntryPoint = "nabto_client_set_log_callback")]
+    internal static partial int nabto_client_set_log_callback_raw(IntPtr client, delegate* unmanaged[Cdecl]<IntPtr, IntPtr, void> callback, IntPtr userData);
+
     [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
     internal static partial int nabto_client_set_log_level(ClientHandle client, string level);
 

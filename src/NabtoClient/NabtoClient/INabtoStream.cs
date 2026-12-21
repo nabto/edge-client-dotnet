@@ -13,7 +13,8 @@ namespace Nabto.Edge.Client;
 ///
 /// <see cref="IAsyncDisposable.DisposeAsync"/> closes the write direction gracefully, as
 /// <see cref="CloseAsync"/> does, and then frees the stream; if the close fails, e.g. because a write
-/// is in progress, it stops the stream instead. It never throws. <see cref="IDisposable.Dispose"/>
+/// is in progress, it stops the stream instead. The close waits for the device to acknowledge all
+/// written data, for at most 5 seconds; then the stream is stopped. It never throws. <see cref="IDisposable.Dispose"/>
 /// stops the stream at once, failing pending operations with <see cref="NabtoErrorCode.Stopped"/>,
 /// and frees it.
 /// </summary>

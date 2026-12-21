@@ -160,6 +160,8 @@ internal sealed class ConnectionImpl : INabtoConnection
     /// <inheritdoc />
     public Task PasswordAuthenticateAsync(string username, string password, CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(username);
+        ArgumentNullException.ThrowIfNull(password);
         var handle = Handle;
         return NativeAsync.RunAsync(_client, future => NativeMethods.nabto_client_connection_password_authenticate(handle, username, password, future), StopConnection, cancellationToken);
     }
@@ -187,6 +189,7 @@ internal sealed class ConnectionImpl : INabtoConnection
     public Task<CoapResponse> CoapAsync(CoapMethod method, string path, ReadOnlyMemory<byte> payload = default,
         CoapContentFormat? contentFormat = null, CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(path);
         return CoapImpl.ExecuteAsync(_client, this, method, path, payload, contentFormat, cancellationToken);
     }
 
@@ -261,7 +264,7 @@ internal sealed class ConnectionImpl : INabtoConnection
         {
             return ValueTask.CompletedTask;
         }
-        return Teardown.CloseThenDisposeAsync(_client, "connection", () => CloseAsync(), this);
+        return Teardown.CloseThenDisposeAsync(_client, "connection", ct => CloseAsync(ct), this);
     }
 
 }

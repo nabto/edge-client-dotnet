@@ -168,4 +168,29 @@ public class TeardownTest
         Assert.True(logger.Called("nabto_client_tcp_tunnel_close"));
         await TcpTunnelTest.AssertStopsListeningAsync(tunnel.LocalPort);
     }
+
+    [Fact]
+    public async Task ACloseWhichTakesTooLongIsCancelled()
+    {
+        // A close which only ends when it is cancelled, like a close on a link which died.
+        using var client = NabtoClient.Create();
+        var target = new DisposeCounter();
+        CancellationToken closeToken = default;
+        var started = System.Diagnostics.Stopwatch.StartNew();
+        await Impl.Teardown.CloseThenDisposeAsync((Impl.NabtoClientImpl)client, "test", async ct =>
+        {
+            closeToken = ct;
+            await Task.Delay(Timeout.Infinite, ct);
+        }, target, TimeSpan.FromMilliseconds(200));
+        Assert.True(closeToken.IsCancellationRequested);
+        Assert.Equal(1, target.Count);
+        Assert.InRange(started.Elapsed, TimeSpan.FromMilliseconds(150), TimeSpan.FromSeconds(10));
+    }
+
+    private sealed class DisposeCounter : IDisposable
+    {
+        public int Count { get; private set; }
+
+        public void Dispose() => Count++;
+    }
 }

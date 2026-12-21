@@ -98,6 +98,6 @@ internal sealed class TcpTunnelImpl : ITcpTunnel
         {
             return ValueTask.CompletedTask;
         }
-        return Teardown.CloseThenDisposeAsync(_client, "TCP tunnel", () => CloseAsync(), this);
+        return Teardown.CloseThenDisposeAsync(_client, "TCP tunnel", ct => CloseAsync(ct), this);
     }
 }

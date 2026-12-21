@@ -80,6 +80,30 @@ public sealed record ConnectionOptions
 
     /// <summary>Timeout for discovering the device using mDNS in milliseconds.</summary>
     public int? MdnsTimeout { get; init; }
+
+    // ToString() prints the private key, server key and tokens as [redacted].
+    private bool PrintMembers(System.Text.StringBuilder builder) =>
+        Impl.RecordText.Print(builder,
+            (nameof(PrivateKey), Impl.RecordText.Secret(PrivateKey)),
+            (nameof(ProductId), ProductId),
+            (nameof(DeviceId), DeviceId),
+            (nameof(ServerUrl), ServerUrl),
+            (nameof(ServerKey), Impl.RecordText.Secret(ServerKey)),
+            (nameof(ServerJwtToken), Impl.RecordText.Secret(ServerJwtToken)),
+            (nameof(ServerConnectToken), Impl.RecordText.Secret(ServerConnectToken)),
+            (nameof(AppName), AppName),
+            (nameof(AppVersion), AppVersion),
+            (nameof(KeepAliveInterval), KeepAliveInterval),
+            (nameof(KeepAliveRetryInterval), KeepAliveRetryInterval),
+            (nameof(KeepAliveMaxRetries), KeepAliveMaxRetries),
+            (nameof(DtlsHelloTimeout), DtlsHelloTimeout),
+            (nameof(Local), Local),
+            (nameof(Remote), Remote),
+            (nameof(Rendezvous), Rendezvous),
+            (nameof(ScanLocalConnect), ScanLocalConnect),
+            (nameof(IgnoreDeviceNotAttached), IgnoreDeviceNotAttached),
+            (nameof(ConnectTimeout), ConnectTimeout),
+            (nameof(MdnsTimeout), MdnsTimeout));
 }
 
 /// <summary>Connection life cycle events.</summary>
@@ -153,7 +177,8 @@ public sealed record ChannelErrors(NabtoErrorCode Local, NabtoErrorCode Remote, 
 ///
 /// <see cref="IAsyncDisposable.DisposeAsync"/> closes a connected connection gracefully, as
 /// <see cref="CloseAsync"/> does, telling the device, and then frees it; if the connection is not
-/// connected, or the close fails, it stops the connection instead. It never throws.
+/// connected, or the close fails or takes more than 5 seconds (e.g. because the device can't be
+/// reached any more), it stops the connection instead. It never throws.
 /// <see cref="IDisposable.Dispose"/> stops the connection at once, failing pending operations with
 /// <see cref="NabtoErrorCode.Stopped"/>, and frees it. Streams and tunnels of the connection end
 /// with it.

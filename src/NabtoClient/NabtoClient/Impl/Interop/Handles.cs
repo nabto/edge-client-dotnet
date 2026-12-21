@@ -75,8 +75,15 @@ internal sealed class ClientHandle : NabtoHandle
     /// </summary>
     internal GCHandle? LogCallbackData { get; set; }
 
-    protected override void Free(IntPtr h)
+    protected override unsafe void Free(IntPtr h)
     {
+        if (LogCallbackData != null)
+        {
+            // The header asks for the log callback to be removed before it becomes invalid. This
+            // waits for log calls in progress, and only takes the SDK's logger lock, so it may be
+            // called on any thread except in the log callback, where the client is never freed.
+            NativeMethods.nabto_client_set_log_callback_raw(h, null, IntPtr.Zero);
+        }
         int ec = NativeMethods.nabto_client_free2(h);
         if (ec == ErrorCodes.CouldBlock)
         {

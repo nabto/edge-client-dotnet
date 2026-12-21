@@ -92,22 +92,28 @@ internal sealed class FutureImpl : IDisposable, IAsyncDisposable
             // operation may still be running in the SDK, though, and write to its output memory
             // (B27). Wait for the SDK to resolve the future, so callers only free that memory
             // afterwards; stopping the client resolves the futures of its operations. The wait is
-            // bounded, so an operation which is never resolved can't hang the caller.
-            var started = System.Diagnostics.Stopwatch.StartNew();
-            int resolved = NativeMethods.nabto_client_future_timed_wait(_handle, 10000);
-            HandleCallback(resolved == ErrorCodes.FutureNotResolved ? ec : resolved);
-            // Only after the future is completed: a throwing logger must not skip that.
-            try
-            {
-                _client.Logger?.LogDebug("set_callback2 returned {Error}; the future resolved with {Resolved} after {Milliseconds} ms",
-                    ErrorCodes.Name(ec), ErrorCodes.Name(resolved), started.ElapsedMilliseconds);
-            }
-            catch
-            {
-            }
+            // bounded, so an operation which is never resolved can't hang the caller, and it runs on
+            // the thread pool, so it doesn't block the caller's thread (e.g. a UI thread) either.
+            ThreadPool.UnsafeQueueUserWorkItem(static state => state.Self.WaitForStoppedFuture(state.Ec), (Self: this, Ec: ec), preferLocal: false);
         }
 
         return task;
+    }
+
+    private void WaitForStoppedFuture(int ec)
+    {
+        var started = System.Diagnostics.Stopwatch.StartNew();
+        int resolved = NativeMethods.nabto_client_future_timed_wait(_handle, 10000);
+        HandleCallback(resolved == ErrorCodes.FutureNotResolved ? ec : resolved);
+        // Only after the future is completed: a throwing logger must not skip that.
+        try
+        {
+            _client.Logger?.LogDebug("set_callback2 returned {Error}; the future resolved with {Resolved} after {Milliseconds} ms",
+                ErrorCodes.Name(ec), ErrorCodes.Name(resolved), started.ElapsedMilliseconds);
+        }
+        catch
+        {
+        }
     }
 
     /// <inheritdoc/>

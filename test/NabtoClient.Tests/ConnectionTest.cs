@@ -431,4 +431,14 @@ public class ConnectionTest
         await reading.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Equal(new[] { ConnectionEvent.Connected }, events);
     }
+
+    [Fact]
+    public async Task NullArgumentsAreRejectedBeforeTheSdk()
+    {
+        using var client = NabtoClient.Create();
+        using var connection = client.CreateConnection(new ConnectionOptions());
+        await Assert.ThrowsAsync<ArgumentNullException>(() => connection.PasswordAuthenticateAsync(null!, "p"));
+        await Assert.ThrowsAsync<ArgumentNullException>(() => connection.PasswordAuthenticateAsync("u", null!));
+        await Assert.ThrowsAsync<ArgumentNullException>(() => connection.CoapAsync(CoapMethod.Get, null!));
+    }
 }

@@ -214,7 +214,7 @@ internal sealed class StreamImpl : INabtoStream
         {
             return ValueTask.CompletedTask;
         }
-        return Teardown.CloseThenDisposeAsync(_client, "stream", () => CloseAsync(), this);
+        return Teardown.CloseThenDisposeAsync(_client, "stream", ct => CloseAsync(ct), this);
     }
 }
 
