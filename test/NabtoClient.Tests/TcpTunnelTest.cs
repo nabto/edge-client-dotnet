@@ -5,6 +5,7 @@ using System.Net.Sockets;
 namespace Nabto.Edge.Client.Tests;
 
 // The tunnel device has an "http" service with a web server behind it.
+[Collection(LocalPortsCollection.Name)]
 public class TcpTunnelTest
 {
     private static async Task<INabtoConnection> CreateTcpTunnelDeviceConnectionAsync()
