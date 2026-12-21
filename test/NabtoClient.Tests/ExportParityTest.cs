@@ -23,7 +23,7 @@ public class ExportParityTest
     {
         var imports = Imports().ToList();
         Assert.NotEmpty(imports);
-        var library = NativeLibrary.Load("nabto_client", typeof(NativeMethods).Assembly, null);
+        var library = NativeLibraryResolver.Load();
         var missing = imports.Where(i => !NativeLibrary.TryGetExport(library, i.EntryPoint, out _)).Select(i => i.EntryPoint).ToList();
         Assert.True(missing.Count == 0, "Not exported by the native library: " + string.Join(", ", missing));
     }

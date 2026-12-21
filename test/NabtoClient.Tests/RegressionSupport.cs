@@ -34,6 +34,16 @@ public class LiveNativeObjectsCollection
     public const string Name = "LiveNativeObjects";
 }
 
+/// <summary>
+/// Tests which open TCP tunnels or listeners on local ports. A test which checks that a freed tunnel
+/// stops listening fails if a test running in parallel gets the same port, so these run one at a time.
+/// </summary>
+[CollectionDefinition(Name)]
+public class LocalPortsCollection
+{
+    public const string Name = "LocalPorts";
+}
+
 public static class LiveNativeObjectsAssert
 {
     /// <summary>Frees what earlier tests left for the finalizer, so it is not freed during a measurement.</summary>

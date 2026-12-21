@@ -19,6 +19,8 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <!-- Also turns on the trimming and AOT analyzers, so code which isn't safe for them warns. -->
     <IsAotCompatible>true</IsAotCompatible>
+    <!-- Passes the app's runtime identifier on to NabtoClient, which copies only that platform's SDK library. -->
+    <IsRidAgnostic>false</IsRidAgnostic>
   </PropertyGroup>
 
 </Project>
