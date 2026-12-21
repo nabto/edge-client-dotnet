@@ -1,18 +1,17 @@
 ### Changed
- * `IStream.ReadSomeAsync` and `ReadAllAsync` throw `ArgumentOutOfRangeException`
-   for a negative size.
- * The SDK log level now follows the levels the logger has enabled (via
-   `ILogger.IsEnabled`), instead of always being `trace`, so log levels the
-   logger drops are not produced and formatted at all.
+ * The SDK's log level follows the levels the logger has enabled (via
+   `ILogger.IsEnabled`) when the client is created, instead of always being
+   `trace`, so log levels the logger drops are not produced and formatted at
+   all. Enabling a more verbose level later does not reach the SDK; create a
+   new client for that.
 
 ### Bug fixes
- * An exception thrown by the logger set with `SetLogger` no longer ends the
-   process. The log message is dropped.
- * Fixed a native memory leak in `IStream.WriteAsync`: every write leaked a
+ * An exception thrown by the logger no longer ends the process. The log
+   message is dropped.
+ * Writing to a stream no longer leaks native memory: every write leaked a
    buffer the size of the written data.
- * `ICoapRequest.SetRequestPayload` accepts an empty payload (it threw
-   `IndexOutOfRangeException`), and reports errors from the SDK instead of
-   ignoring them.
- * `IConnection.GetOptionsAsJson()`, `GetOptions()` and the fingerprint getters
-   freed strings from the SDK with the .NET allocator instead of the SDK's. On
-   Windows this could corrupt the heap.
+ * A CoAP request with an empty payload works; it threw
+   `IndexOutOfRangeException`. Errors from the SDK when setting the payload are
+   reported instead of ignored.
+ * The connection's options and fingerprints were freed with the .NET allocator
+   instead of the SDK's. On Windows this could corrupt the heap.

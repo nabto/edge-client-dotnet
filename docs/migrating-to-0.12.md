@@ -52,8 +52,10 @@ ReadOnlyMemory<byte> body = response.Payload;
    stops the connection, stream or tunnel it runs on.
    `INabtoClient.Stop()` is kept.
  * **Disposing.** `DisposeAsync()` of a connection, stream or tunnel now closes
-   it gracefully first, as `CloseAsync()` does, and never throws. `Dispose()`
-   stops it at once. Prefer `await using`.
+   it gracefully first, as `CloseAsync()` does, for at most 5 seconds, and never
+   throws. `Dispose()` stops it at once. Prefer `await using`. Using an object
+   after it (or, for a connection, its client) is disposed throws
+   `ObjectDisposedException`.
  * **Errors.** Error codes are the `NabtoErrorCode` enum instead of `int`
    constants, so `catch (NabtoException e) when (e.ErrorCode == NabtoClientError.NO_CHANNELS)`
    becomes `catch (NabtoException e) when (e.Error == NabtoErrorCode.NoChannels)`.
@@ -63,7 +65,9 @@ ReadOnlyMemory<byte> body = response.Payload;
    throwing `NabtoException` with `EOF`.
  * **Threads.** Continuations of the library's tasks run on the thread pool, and
    connection events are raised on the thread pool, one at a time and in order.
-   None of your code runs on the SDK's own threads.
+   Logging is different: the SDK calls the logger on its own threads,
+   synchronously, and the logger must not call the client (see
+   `NabtoClientOptions.LoggerFactory`).
  * **Handlers that throw.** An exception thrown by a `StateChanged` handler is
    logged and later events are still delivered.
 

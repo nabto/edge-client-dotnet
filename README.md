@@ -102,7 +102,9 @@ an mDNS scanner and a TCP tunnel.
    your code can block or call back into the library without stalling the SDK.
    Connection events (`StateChanged`) are raised on the thread pool, one at a
    time and in the order they happened; an exception from a handler is logged
-   and doesn't stop later events.
+   and doesn't stop later events. Logging is different: the SDK calls the
+   logger from `NabtoClientOptions.LoggerFactory` on its own threads,
+   synchronously, so the logger must be quick and must not call the client.
  * **Cancellation.** Operations take a `CancellationToken`. Cancelling it makes
    the call throw `OperationCanceledException`. Cancelling a CoAP request stops
    only that request; the connection stays usable. The SDK can't stop the other
@@ -110,9 +112,10 @@ an mDNS scanner and a TCP tunnel.
    connection for `ConnectAsync`, `PasswordAuthenticateAsync` and `CloseAsync`,
    the stream for a stream operation, and the tunnel for a tunnel operation.
  * **Disposal.** `DisposeAsync()` (`await using`) closes a connection, stream or
-   tunnel gracefully and never throws. `Dispose()` stops it at once, and its
-   pending operations fail with `NabtoErrorCode.Stopped`. `INabtoClient.Stop()`
-   stops every operation of a client.
+   tunnel gracefully, waiting at most 5 seconds for the device, and never
+   throws. `Dispose()` stops it at once, and its pending operations fail with
+   `NabtoErrorCode.Stopped`. A disposed object throws `ObjectDisposedException`.
+   `INabtoClient.Stop()` stops every operation of a client.
  * **Errors.** SDK errors are `NabtoException`, with the error in `Error`
    (`NabtoErrorCode`). IAM errors are `IamException` with an `IamError`. Both
    derive from `NabtoEdgeException`.

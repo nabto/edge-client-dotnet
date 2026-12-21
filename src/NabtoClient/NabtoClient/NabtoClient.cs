@@ -6,9 +6,18 @@ namespace Nabto.Edge.Client;
 public sealed record NabtoClientOptions
 {
     /// <summary>
-    /// Creates the loggers of the client. The Nabto Edge Client SDK logs with the category
-    /// <c>Nabto.Edge.Client.Sdk</c>, and this wrapper with <c>Nabto.Edge.Client</c>. The SDK only
-    /// produces the levels which the SDK logger has enabled. Without a factory nothing is logged.
+    /// <para>Creates the loggers of the client. The Nabto Edge Client SDK logs with the category
+    /// <c>Nabto.Edge.Client.Sdk</c>, and this wrapper with <c>Nabto.Edge.Client</c>. Without a factory
+    /// nothing is logged.</para>
+    ///
+    /// <para>The SDK logger is called on the SDK's own threads, synchronously. It must not block for
+    /// long, and must not call the client or objects created from it: the SDK would deadlock. To react
+    /// to a log message, queue it and act on it from another thread.</para>
+    ///
+    /// <para>The SDK only produces the levels which the SDK logger has enabled when the client is
+    /// created. Making the logger more verbose later (e.g. by reloading the logging configuration)
+    /// does not reach the SDK; making it less verbose does, because each message is checked with
+    /// <see cref="ILogger.IsEnabled"/>.</para>
     /// </summary>
     public ILoggerFactory? LoggerFactory { get; init; }
 }

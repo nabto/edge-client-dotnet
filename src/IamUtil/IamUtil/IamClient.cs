@@ -18,8 +18,9 @@ using Nabto.Edge.ClientIam.Impl;
 ///
 /// <para>Every call throws <see cref="IamException"/> if the device rejects it or its response can't be
 /// parsed, <see cref="NabtoException"/> if the CoAP request itself fails, for instance because the
-/// connection is closed, and <see cref="OperationCanceledException"/> if it is cancelled. Errors only
-/// thrown by some calls are listed on them.</para>
+/// connection is closed, and <see cref="OperationCanceledException"/> if it is cancelled. Cancelling a
+/// call stops only its CoAP request, except during the password authentication of the password
+/// pairings, which stops the connection. Errors only thrown by some calls are listed on them.</para>
 /// </summary>
 public sealed class IamClient
 {
@@ -104,7 +105,8 @@ public sealed class IamClient
     /// </summary>
     /// <param name="desiredUsername">Assign this username on the device if available.</param>
     /// <param name="password">The common (not user-specific) password for Password Open pairing.</param>
-    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <param name="cancellationToken">Cancels the call. Cancelling it while the password is being authenticated stops
+    /// the connection, because the SDK can't stop an authentication alone; the connection can't be used afterwards.</param>
     /// <exception cref="IamException"><see cref="IamError.AuthenticationError"/> if the password is wrong;
     /// <see cref="IamError.UsernameExists"/> if <paramref name="desiredUsername"/> is already in use on the device;
     /// <see cref="IamError.InvalidInput"/> if it is <see href="https://docs.nabto.com/developer/api-reference/coap/iam/post-users.html#request">not valid</see>;
@@ -126,7 +128,8 @@ public sealed class IamClient
     /// </summary>
     /// <param name="username">Username of the invited user.</param>
     /// <param name="password">Password of the invited user.</param>
-    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <param name="cancellationToken">Cancels the call. Cancelling it while the password is being authenticated stops
+    /// the connection, because the SDK can't stop an authentication alone; the connection can't be used afterwards.</param>
     /// <exception cref="IamException"><see cref="IamError.AuthenticationError"/> if the username or password is wrong;
     /// <see cref="IamError.BlockedByDeviceConfiguration"/> if the device configuration does not support password invite pairing (the <c>IAM:PairingPasswordInvite</c> action
     /// is not set for the Unpaired role or the device does not support the pairing mode at all);

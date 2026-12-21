@@ -182,11 +182,15 @@ public sealed record ChannelErrors(NabtoErrorCode Local, NabtoErrorCode Remote, 
 /// <see cref="IDisposable.Dispose"/> stops the connection at once, failing pending operations with
 /// <see cref="NabtoErrorCode.Stopped"/>, and frees it. Streams and tunnels of the connection end
 /// with it.
+///
+/// After the connection or its client is disposed, its members throw
+/// <see cref="ObjectDisposedException"/>, except <c>Dispose</c> and <c>DisposeAsync</c>.
 /// </summary>
 public interface INabtoConnection : IDisposable, IAsyncDisposable
 {
     /// <summary>
-    /// The options of the connection, as the SDK has them, including defaults it filled in.
+    /// The options of the connection, as the SDK has them, including defaults it filled in. The SDK
+    /// never returns the private key, so <see cref="ConnectionOptions.PrivateKey"/> is always null.
     /// </summary>
     /// <exception cref="NabtoException">Thrown with <see cref="NabtoErrorCode.Parse"/> if the SDK's options can't be read.</exception>
     public ConnectionOptions Options { get; }
@@ -212,7 +216,7 @@ public interface INabtoConnection : IDisposable, IAsyncDisposable
 
     /// <summary>
     /// The options of the connection as the SDK has them, as a JSON object, including options which
-    /// <see cref="ConnectionOptions"/> does not have.
+    /// <see cref="ConnectionOptions"/> does not have. The private key is never included.
     /// </summary>
     /// <returns>The options as a JSON object.</returns>
     public string GetOptionsAsJson();
