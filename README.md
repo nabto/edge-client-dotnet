@@ -103,9 +103,11 @@ an mDNS scanner and a TCP tunnel.
    time and in the order they happened; an exception from a handler is logged
    and doesn't stop later events.
  * **Cancellation.** Operations take a `CancellationToken`. Cancelling it makes
-   the call throw `OperationCanceledException`. The SDK can only stop a whole
-   connection, stream or tunnel, so cancelling an operation also stops the
-   object it runs on.
+   the call throw `OperationCanceledException`. Cancelling a CoAP request stops
+   only that request; the connection stays usable. The SDK can't stop the other
+   operations alone, so cancelling one stops the object it runs on: the
+   connection for `ConnectAsync`, `PasswordAuthenticateAsync` and `CloseAsync`,
+   the stream for a stream operation, and the tunnel for a tunnel operation.
  * **Disposal.** `DisposeAsync()` (`await using`) closes a connection, stream or
    tunnel gracefully and never throws. `Dispose()` stops it at once, and its
    pending operations fail with `NabtoErrorCode.Stopped`. `INabtoClient.Stop()`
