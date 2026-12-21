@@ -2,8 +2,14 @@ using Nabto.Edge.Client;
 using Microsoft.Extensions.Logging;
 
 using var loggerFactory = LoggerFactory.Create(builder => builder.AddConsole());
-var client = Nabto.Edge.Client.NabtoClient.Create(new NabtoClientOptions { LoggerFactory = loggerFactory });
-var connection = client.CreateConnection(new ConnectionOptions { ProductId = "...", DeviceId = "...", ServerConnectToken = "...", PrivateKey = "..." });
+await using var client = NabtoClient.Create(new NabtoClientOptions { LoggerFactory = loggerFactory });
+await using var connection = client.CreateConnection(new ConnectionOptions
+{
+    ProductId = "pr-...",
+    DeviceId = "de-...",
+    ServerConnectToken = "...",
+    PrivateKey = client.CreatePrivateKey(),
+});
 await connection.ConnectAsync();
-var response = await connection.CoapAsync(CoapMethod.Get, "/path");
-Console.WriteLine(System.Text.Encoding.UTF8.GetString(response.Payload.Span));
+var response = await connection.CoapAsync(CoapMethod.Get, "/hello-world");
+Console.WriteLine($"{response.StatusCode}: {System.Text.Encoding.UTF8.GetString(response.Payload.Span)}");
