@@ -47,8 +47,9 @@ ReadOnlyMemory<byte> body = response.Payload;
  * **Stopping an operation.** The `Stop()` methods of connections, CoAP
    requests, streams, tunnels and mDNS scanners are removed. Cancel the
    `CancellationToken` passed to the operation; the call then throws
-   `OperationCanceledException`. The SDK can only stop a whole object, so
-   cancelling an operation stops the connection, stream or tunnel it runs on.
+   `OperationCanceledException`. Cancelling a CoAP request stops only that
+   request. The SDK can't stop the other operations alone, so cancelling one
+   stops the connection, stream or tunnel it runs on.
    `INabtoClient.Stop()` is kept.
  * **Disposing.** `DisposeAsync()` of a connection, stream or tunnel now closes
    it gracefully first, as `CloseAsync()` does, and never throws. `Dispose()`
