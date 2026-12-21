@@ -31,4 +31,16 @@ public sealed record IamUser
 
     /// <summary>The push notification categories the user is subscribed to.</summary>
     public IReadOnlyList<string>? NotificationCategories { get; init; }
+
+    // ToString() prints the password and the SCT as [redacted].
+    private bool PrintMembers(System.Text.StringBuilder builder) =>
+        Impl.RecordText.Print(builder,
+            (nameof(Username), Username),
+            (nameof(DisplayName), DisplayName),
+            (nameof(Fingerprint), Fingerprint),
+            (nameof(Password), Impl.RecordText.Secret(Password)),
+            (nameof(Sct), Impl.RecordText.Secret(Sct)),
+            (nameof(Role), Role),
+            (nameof(Fcm), Fcm),
+            (nameof(NotificationCategories), NotificationCategories));
 }

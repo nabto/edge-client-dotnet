@@ -21,4 +21,13 @@ public sealed record IamSettings
 
     /// <summary>The password for password open pairing.</summary>
     public string? PasswordOpenPassword { get; init; }
+
+    // ToString() prints the password and the SCT as [redacted].
+    private bool PrintMembers(System.Text.StringBuilder builder) =>
+        Impl.RecordText.Print(builder,
+            (nameof(PasswordOpenPairing), PasswordOpenPairing),
+            (nameof(PasswordInvitePairing), PasswordInvitePairing),
+            (nameof(LocalOpenPairing), LocalOpenPairing),
+            (nameof(PasswordOpenSct), Impl.RecordText.Secret(PasswordOpenSct)),
+            (nameof(PasswordOpenPassword), Impl.RecordText.Secret(PasswordOpenPassword)));
 }

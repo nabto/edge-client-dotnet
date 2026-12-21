@@ -9,8 +9,8 @@ namespace Nabto.Edge.Client;
 /// device's service through the local port.
 ///
 /// <see cref="IAsyncDisposable.DisposeAsync"/> closes the tunnel gracefully, as
-/// <see cref="CloseAsync"/> does, and then frees it; if the close fails, it stops the tunnel instead.
-/// It never throws. <see cref="IDisposable.Dispose"/> stops the tunnel at once and frees it.
+/// <see cref="CloseAsync"/> does, and then frees it; if the close fails or takes more than 5 seconds,
+/// it stops the tunnel instead. It never throws. <see cref="IDisposable.Dispose"/> stops the tunnel at once and frees it.
 /// </summary>
 public interface ITcpTunnel : IDisposable, IAsyncDisposable
 {

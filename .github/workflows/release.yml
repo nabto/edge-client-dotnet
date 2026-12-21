@@ -66,7 +66,8 @@ jobs:
     uses: ./.github/workflows/consumer_app.yml
 
   release:
-    name: Release ${{ inputs.version }}
+    # Not "Release <version>": a skipped job shows its name unevaluated.
+    name: Release
     needs: [check, test, consumer-app]
     if: ${{ !inputs.dry-run }}
     runs-on: ubuntu-24.04
