@@ -10,7 +10,8 @@ namespace Nabto.Edge.Client;
 ///
 /// <see cref="IDisposable.Dispose"/> stops the client and frees it. Objects created from the client
 /// may be disposed before or after it; their pending operations fail with
-/// <see cref="NabtoErrorCode.Stopped"/>.
+/// <see cref="NabtoErrorCode.Stopped"/>. After the client is disposed, its members, and those of its
+/// connections, throw <see cref="ObjectDisposedException"/>, except <c>Dispose</c> and <c>DisposeAsync</c>.
 /// </summary>
 public interface INabtoClient : IDisposable, IAsyncDisposable
 {

@@ -1,5 +1,5 @@
 ### Breaking changes
- * CoAP requests are one call: `IConnection.CoapAsync(method, path, payload,
+ * CoAP requests are one call: `INabtoConnection.CoapAsync(method, path, payload,
    contentFormat, cancellationToken)` returns a `CoapResponse` record with
    `StatusCode`, `ContentFormat` (null if the response has none) and `Payload`
    (empty if the response has none). The response is copied when the request

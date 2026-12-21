@@ -45,10 +45,10 @@ that both adds something and breaks something:
 
 ```markdown
 ### Breaking changes
- * `ICoapRequest` and `ICoapResponse` are removed. Use `IConnection.CoapAsync`.
+ * `ICoapRequest` and `ICoapResponse` are removed. Use `INabtoConnection.CoapAsync`.
 
 ### Added
- * `IConnection.CoapAsync`, which returns an immutable `CoapResponse`.
+ * `INabtoConnection.CoapAsync`, which returns an immutable `CoapResponse`.
 ```
 
 Write the entry for someone upgrading the library: what changed for them, and

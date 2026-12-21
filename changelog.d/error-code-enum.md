@@ -6,8 +6,8 @@
      `NabtoException.Error` (a `NabtoErrorCode`). `NabtoException.NativeErrorCode`
      has the SDK's value, which identifies codes from a newer SDK that the enum
      doesn't know (those are `NabtoErrorCode.Unknown`).
- * * `IConnection.GetLocalChannelErrorCode()`, `GetRemoteChannelErrorCode()` and
-     `GetDirectCandidatesChannelErrorCode()` return a `NabtoErrorCode`.
+ * * The channel errors of a connection (`INabtoConnection.ChannelErrors`) are
+     `NabtoErrorCode`s instead of `int`s.
  * * `NabtoClientError.GetErrorMessage()` and `GetErrorString()` are removed: the
      message of a `NabtoException` is the SDK's description of the error.
  * * `new NabtoException(int)` is replaced by `new NabtoException(NabtoErrorCode)`.
