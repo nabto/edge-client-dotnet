@@ -72,7 +72,7 @@ public class ConnectionTest
         //        Console.WriteLine("Connection.options: {0}", jsonString);
 
         await connection.ConnectAsync();
-        var type = connection.Type;
+        var type = connection.GetConnectionType();
         Assert.Equal(ConnectionType.Relay, type);
     }
 
@@ -91,7 +91,7 @@ public class ConnectionTest
         connection.UpdateOptions(device.GetConnectOptions());
         connection.UpdateOptions(new ConnectionOptions { PrivateKey = client.CreatePrivateKey() });
         await connection.ConnectAsync();
-        var deviceFingerprint = connection.DeviceFingerprint;
+        var deviceFingerprint = connection.GetDeviceFingerprint();
         Assert.Equal(deviceFingerprint, device.Fingerprint);
     }
 
@@ -235,7 +235,7 @@ public class ConnectionTest
         var connection = client.CreateConnection(new ConnectionOptions());
         var uid = Guid.NewGuid().ToString();
         connection.UpdateOptions(new ConnectionOptions { AppName = uid });
-        var options = connection.Options;
+        var options = connection.GetOptions();
         Assert.Equal(options.AppName, uid);
     }
 
@@ -315,7 +315,7 @@ public class ConnectionTest
         var client = NabtoClient.Create();
         var connection = client.CreateConnection(new ConnectionOptions());
         connection.UpdateOptions(new ConnectionOptions { IgnoreDeviceNotAttached = true, ConnectTimeout = 4242, MdnsTimeout = 1234 });
-        var options = connection.Options;
+        var options = connection.GetOptions();
         Assert.True(options.IgnoreDeviceNotAttached);
         Assert.Equal(4242, options.ConnectTimeout);
         Assert.Equal(1234, options.MdnsTimeout);
@@ -327,7 +327,7 @@ public class ConnectionTest
         using var client = NabtoClient.Create();
         using var connection = client.CreateConnection(new ConnectionOptions { ProductId = "pr-12345678", DeviceId = "de-12345678" });
         connection.UpdateOptions(new ConnectionOptions { AppName = "app" });
-        var options = connection.Options;
+        var options = connection.GetOptions();
         Assert.Equal("pr-12345678", options.ProductId);
         Assert.Equal("de-12345678", options.DeviceId);
         Assert.Equal("app", options.AppName);
@@ -342,7 +342,7 @@ public class ConnectionTest
         var options = JsonDocument.Parse(connection.GetOptionsAsJson()).RootElement;
         Assert.Equal("pr-12345678", options.GetProperty("ProductId").GetString());
         Assert.Equal("de-12345678", options.GetProperty("DeviceId").GetString());
-        Assert.Equal("de-12345678", connection.Options.DeviceId);
+        Assert.Equal("de-12345678", connection.GetOptions().DeviceId);
     }
 
     [Fact]

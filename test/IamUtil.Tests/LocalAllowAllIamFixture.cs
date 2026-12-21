@@ -72,7 +72,7 @@ public class LocalAllowAllIamFixture : IAsyncLifetime, IDisposable
     public async Task<string> CreateDefaultUser()
     {
         var username = TestUtil.UniqueUsername();
-        await Iam.CreateUserAsync(new IamUser { Username = username, Role = "Administrator", DisplayName = "displayname", Fingerprint = _connection.ClientFingerprint });
+        await Iam.CreateUserAsync(new IamUser { Username = username, Role = "Administrator", DisplayName = "displayname", Fingerprint = _connection.GetClientFingerprint() });
         return username;
     }
 }

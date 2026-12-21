@@ -120,13 +120,13 @@ internal sealed class FakeConnection : INabtoConnection
         return Task.FromResult(response.ToResponse());
     }
 
-    public ConnectionOptions Options => throw new NotImplementedException();
+    public ConnectionOptions GetOptions() => throw new NotImplementedException();
     public void UpdateOptions(ConnectionOptions options) => throw new NotImplementedException();
     public void UpdateOptions(string json) => throw new NotImplementedException();
     public string GetOptionsAsJson() => throw new NotImplementedException();
-    public string DeviceFingerprint => throw new NotImplementedException();
-    public string ClientFingerprint => throw new NotImplementedException();
-    public ConnectionType Type => throw new NotImplementedException();
+    public string GetDeviceFingerprint() => throw new NotImplementedException();
+    public string GetClientFingerprint() => throw new NotImplementedException();
+    public ConnectionType GetConnectionType() => throw new NotImplementedException();
     public ChannelErrors ChannelErrors => throw new NotImplementedException();
     public IAsyncEnumerable<ConnectionEvent> ReadEventsAsync(CancellationToken cancellationToken = default) => throw new NotImplementedException();
     public Task ConnectAsync(CancellationToken cancellationToken = default) => throw new NotImplementedException();

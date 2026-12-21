@@ -90,10 +90,8 @@ ReadOnlyMemory<byte> body = response.Payload;
 | `ConnectionOptions` with setters | A record with `init` properties. Combine options with `with`: `deviceOptions with { PrivateKey = key }`. |
 | `SetOptions(ConnectionOptions)` | `UpdateOptions(ConnectionOptions)` |
 | `SetOptions(string json)` | `UpdateOptions(string json)` |
-| `GetOptions()` | `Options` |
-| `GetOptionsAsJson()` | `GetOptionsAsJson()` (unchanged) |
-| `GetDeviceFingerprint()`, `GetClientFingerprint()` | `DeviceFingerprint`, `ClientFingerprint` |
-| `GetConnectionType()` returning `IConnection.ConnectionType` | `Type`, of the top-level enum `ConnectionType` |
+| `GetOptions()`, `GetOptionsAsJson()`, `GetDeviceFingerprint()`, `GetClientFingerprint()` | Unchanged |
+| `GetConnectionType()` returning `IConnection.ConnectionType` | `GetConnectionType()` returning the top-level enum `ConnectionType` |
 | `GetLocalChannelErrorCode()`, `GetRemoteChannelErrorCode()`, `GetDirectCandidatesChannelErrorCode()` returning `int` | `ChannelErrors.Local`, `.Remote` and `.DirectCandidates`, of type `NabtoErrorCode` |
 | `ConnectionEventHandlers += e => ...` | `StateChanged += (sender, args) => ...`, with the event in `args.Event`. Or `await foreach (var e in connection.ReadEventsAsync(cancellationToken))`. |
 | `IConnection.ConnectionEvent` | The top-level enum `ConnectionEvent` |

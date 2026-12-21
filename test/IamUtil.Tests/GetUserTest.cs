@@ -14,7 +14,7 @@ public class GetUserTest : LocalAllowAllIamFixture
         Assert.Equal(user.Username, username);
         Assert.NotNull(user.Role);
         Assert.NotNull(user.Sct);
-        Assert.Equal(user.Fingerprint, _connection.ClientFingerprint);
+        Assert.Equal(user.Fingerprint, _connection.GetClientFingerprint());
         Assert.NotNull(user.NotificationCategories);
         Assert.Empty(user.NotificationCategories);
     }

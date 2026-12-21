@@ -68,7 +68,7 @@ public class TeardownTest
         using var client = NabtoClient.Create();
         var connection = client.CreateConnection(new ConnectionOptions());
         await connection.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));
-        Assert.Throws<ObjectDisposedException>(() => connection.Type);
+        Assert.Throws<ObjectDisposedException>(() => connection.GetConnectionType());
     }
 
     [Fact]

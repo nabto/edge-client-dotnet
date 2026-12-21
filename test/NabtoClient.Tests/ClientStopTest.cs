@@ -130,8 +130,8 @@ public class ClientStopTest
         await Task.Run(() =>
         {
             Assert.Equal(NabtoErrorCode.Stopped, Assert.Throws<NabtoException>(() => connection.UpdateOptions(new ConnectionOptions { AppName = "app" })).Error);
-            Assert.Equal(NabtoErrorCode.Stopped, Assert.Throws<NabtoException>(() => connection.Options).Error);
-            Assert.Equal(NabtoErrorCode.Stopped, Assert.Throws<NabtoException>(() => connection.Type).Error);
+            Assert.Equal(NabtoErrorCode.Stopped, Assert.Throws<NabtoException>(() => connection.GetOptions()).Error);
+            Assert.Equal(NabtoErrorCode.Stopped, Assert.Throws<NabtoException>(() => connection.GetConnectionType()).Error);
             stream.Dispose();
             connection.Dispose();
             client.Dispose();
