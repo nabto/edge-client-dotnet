@@ -1,0 +1,51 @@
+name: Consumer app
+
+# A new console app with a project reference to the library, the way users consume it: it must get
+# the right SDK libraries and load one (build-scripts/consumer_app.py).
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  portable:
+    name: Portable app (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Build and run an app with every platform's library
+        run: python3 build-scripts/consumer_app.py portable
+
+  publish:
+    name: Published app (${{ matrix.rid }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rid: linux-x64, os: ubuntu-latest, run: true }
+          - { rid: linux-arm64, os: ubuntu-24.04-arm, run: true }
+          - { rid: win-x64, os: windows-latest, run: true }
+          - { rid: osx-arm64, os: macos-latest, run: true }
+          # No runners for these; the publish output is still checked.
+          - { rid: linux-arm, os: ubuntu-latest, run: false }
+          - { rid: osx-x64, os: macos-latest, run: false }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Publish an app with only the ${{ matrix.rid }} library
+        run: python3 build-scripts/consumer_app.py publish ${{ matrix.rid }} ${{ matrix.run && '--run' || '' }}
