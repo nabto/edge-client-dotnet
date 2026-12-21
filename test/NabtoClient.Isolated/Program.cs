@@ -145,7 +145,7 @@ static class Scenarios
         using var connection = client.CreateConnection(new ConnectionOptions { ProductId = "pr-12345678", DeviceId = "de-12345678" });
         for (int i = 0; i < count; i++)
         {
-            var options = connection.Options;
+            var options = connection.GetOptions();
             if (options.ProductId != "pr-12345678")
             {
                 throw new Exception($"call {i}: unexpected options {options}");

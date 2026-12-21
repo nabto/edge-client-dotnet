@@ -7,9 +7,9 @@
  * * `SetOptions(ConnectionOptions)` is `UpdateOptions(ConnectionOptions)`.
      `SetOptions(string json)` is `UpdateOptions(string json)`;
      `GetOptionsAsJson()` is kept.
- * * `GetOptions()`, `GetDeviceFingerprint()`, `GetClientFingerprint()` and
-     `GetConnectionType()` are the properties `Options`, `DeviceFingerprint`,
-     `ClientFingerprint` and `Type`.
+ * * `GetOptions()`, `GetDeviceFingerprint()`, `GetClientFingerprint()`,
+     `GetConnectionType()` and `GetOptionsAsJson()` are kept. `GetConnectionType()`
+     returns the top-level enum `ConnectionType`.
  * * `GetLocalChannelErrorCode()`, `GetRemoteChannelErrorCode()` and
      `GetDirectCandidatesChannelErrorCode()` are the `ChannelErrors` property, a
      record with `Local`, `Remote` and `DirectCandidates`.

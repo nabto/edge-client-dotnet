@@ -80,7 +80,7 @@ Console.WriteLine($"{response.StatusCode}: {System.Text.Encoding.UTF8.GetString(
 ```
 
 A real app creates the private key once and stores it, because the device
-recognizes the client by the key's fingerprint (`connection.ClientFingerprint`).
+recognizes the client by the key's fingerprint (`connection.GetClientFingerprint()`).
 
 The IAM library pairs with a device and manages its users over a connection:
 

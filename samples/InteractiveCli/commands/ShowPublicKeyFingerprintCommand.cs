@@ -25,6 +25,6 @@ public class ShowPublicKeyFingerprintCommand : AbstractCommand
             Console.WriteLine("No connection with id: {0}", id);
             return;
         }
-        Console.WriteLine(connection.ClientFingerprint);
+        Console.WriteLine(connection.GetClientFingerprint());
     }
 }

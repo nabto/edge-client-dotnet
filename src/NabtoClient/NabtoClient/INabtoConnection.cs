@@ -189,11 +189,12 @@ public sealed record ChannelErrors(NabtoErrorCode Local, NabtoErrorCode Remote, 
 public interface INabtoConnection : IDisposable, IAsyncDisposable
 {
     /// <summary>
-    /// The options of the connection, as the SDK has them, including defaults it filled in. The SDK
+    /// Get the options of the connection, as the SDK has them, including defaults it filled in. The SDK
     /// never returns the private key, so <see cref="ConnectionOptions.PrivateKey"/> is always null.
     /// </summary>
+    /// <returns>The options of the connection.</returns>
     /// <exception cref="NabtoException">Thrown with <see cref="NabtoErrorCode.Parse"/> if the SDK's options can't be read.</exception>
-    public ConnectionOptions Options { get; }
+    public ConnectionOptions GetOptions();
 
     /// <summary>
     /// Set the options which are not null in <paramref name="options"/>; the others keep their values.
@@ -222,19 +223,22 @@ public interface INabtoConnection : IDisposable, IAsyncDisposable
     public string GetOptionsAsJson();
 
     /// <summary>
-    /// The full fingerprint of the device's public key, encoded as hex. It is used to validate the
+    /// Get the full fingerprint of the device's public key, encoded as hex. It is used to validate the
     /// identity of the device.
     /// </summary>
+    /// <returns>The device's fingerprint.</returns>
     /// <exception cref="NabtoException">Thrown with <see cref="NabtoErrorCode.InvalidState"/> if the connection is not established.</exception>
-    public string DeviceFingerprint { get; }
+    public string GetDeviceFingerprint();
 
-    /// <summary>The fingerprint of the client's public key used for this connection, encoded as hex.</summary>
+    /// <summary>Get the fingerprint of the client's public key used for this connection, encoded as hex.</summary>
+    /// <returns>The client's fingerprint.</returns>
     /// <exception cref="NabtoException">Thrown with <see cref="NabtoErrorCode.InvalidState"/> if no private key is set.</exception>
-    public string ClientFingerprint { get; }
+    public string GetClientFingerprint();
 
-    /// <summary>The type of the connection.</summary>
+    /// <summary>Get the type of the connection.</summary>
+    /// <returns>Whether the connection is direct (local or peer-to-peer) or relayed.</returns>
     /// <exception cref="NabtoException">Thrown with <see cref="NabtoErrorCode.NotConnected"/> if the connection is not established.</exception>
-    public ConnectionType Type { get; }
+    public ConnectionType GetConnectionType();
 
     /// <summary>Why each channel failed; see <see cref="Nabto.Edge.Client.ChannelErrors"/>.</summary>
     public ChannelErrors ChannelErrors { get; }

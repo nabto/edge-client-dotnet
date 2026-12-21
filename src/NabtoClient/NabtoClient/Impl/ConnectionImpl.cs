@@ -93,48 +93,39 @@ internal sealed class ConnectionImpl : INabtoConnection
     }
 
     /// <inheritdoc />
-    public ConnectionOptions Options
+    public ConnectionOptions GetOptions()
     {
-        get
+        string json = GetOptionsAsJson();
+        try
         {
-            string json = GetOptionsAsJson();
-            try
-            {
-                return JsonSerializer.Deserialize(json, JsonContext.Default.ConnectionOptions) ?? throw NabtoExceptionFactory.Create(ErrorCodes.Parse);
-            }
-            catch (JsonException)
-            {
-                throw NabtoExceptionFactory.Create(ErrorCodes.Parse);
-            }
+            return JsonSerializer.Deserialize(json, JsonContext.Default.ConnectionOptions) ?? throw NabtoExceptionFactory.Create(ErrorCodes.Parse);
+        }
+        catch (JsonException)
+        {
+            throw NabtoExceptionFactory.Create(ErrorCodes.Parse);
         }
     }
 
     /// <inheritdoc />
-    public unsafe string DeviceFingerprint
+    public unsafe string GetDeviceFingerprint()
     {
-        get
+        int ec = NativeMethods.nabto_client_connection_get_device_fingerprint(Handle, out byte* fingerprint);
+        if (ec != ErrorCodes.Ok)
         {
-            int ec = NativeMethods.nabto_client_connection_get_device_fingerprint(Handle, out byte* fingerprint);
-            if (ec != ErrorCodes.Ok)
-            {
-                throw NabtoExceptionFactory.Create(ec);
-            }
-            return Utf8.FromSdkAndFree(fingerprint);
+            throw NabtoExceptionFactory.Create(ec);
         }
+        return Utf8.FromSdkAndFree(fingerprint);
     }
 
     /// <inheritdoc />
-    public unsafe string ClientFingerprint
+    public unsafe string GetClientFingerprint()
     {
-        get
+        int ec = NativeMethods.nabto_client_connection_get_client_fingerprint(Handle, out byte* fingerprint);
+        if (ec != ErrorCodes.Ok)
         {
-            int ec = NativeMethods.nabto_client_connection_get_client_fingerprint(Handle, out byte* fingerprint);
-            if (ec != ErrorCodes.Ok)
-            {
-                throw NabtoExceptionFactory.Create(ec);
-            }
-            return Utf8.FromSdkAndFree(fingerprint);
+            throw NabtoExceptionFactory.Create(ec);
         }
+        return Utf8.FromSdkAndFree(fingerprint);
     }
 
     // The SDK stops a pending connect, close or password authentication only by stopping the connection.
@@ -206,21 +197,18 @@ internal sealed class ConnectionImpl : INabtoConnection
     }
 
     /// <inheritdoc />
-    public ConnectionType Type
+    public ConnectionType GetConnectionType()
     {
-        get
+        int ec = NativeMethods.nabto_client_connection_get_type(Handle, out int connectionType);
+        if (ec != ErrorCodes.Ok)
         {
-            int ec = NativeMethods.nabto_client_connection_get_type(Handle, out int connectionType);
-            if (ec != ErrorCodes.Ok)
-            {
-                throw NabtoExceptionFactory.Create(ec);
-            }
-            switch ((NativeMethods.NabtoClientConnectionType)connectionType)
-            {
-                case NativeMethods.NabtoClientConnectionType.Direct: return ConnectionType.Direct;
-                case NativeMethods.NabtoClientConnectionType.Relay: return ConnectionType.Relay;
-                default: throw NabtoExceptionFactory.Create(ErrorCodes.Unknown);
-            }
+            throw NabtoExceptionFactory.Create(ec);
+        }
+        switch ((NativeMethods.NabtoClientConnectionType)connectionType)
+        {
+            case NativeMethods.NabtoClientConnectionType.Direct: return ConnectionType.Direct;
+            case NativeMethods.NabtoClientConnectionType.Relay: return ConnectionType.Relay;
+            default: throw NabtoExceptionFactory.Create(ErrorCodes.Unknown);
         }
     }
 
