@@ -141,7 +141,8 @@ public static class IsolatedScenario
             return output.ToString();
         });
         var stderr = process.StandardError.ReadToEndAsync();
-        using var cts = new CancellationTokenSource(timeout ?? TimeSpan.FromMinutes(2));
+        var limit = timeout ?? TimeSpan.FromMinutes(2);
+        using var cts = new CancellationTokenSource(limit);
         try
         {
             await process.WaitForExitAsync(cts.Token);
@@ -149,7 +150,7 @@ public static class IsolatedScenario
         catch (OperationCanceledException)
         {
             process.Kill(entireProcessTree: true);
-            throw new Xunit.Sdk.XunitException($"Scenario {scenario} did not finish within {timeout}.\nstdout:\n{await stdout}\nstderr:\n{await stderr}");
+            throw new Xunit.Sdk.XunitException($"Scenario {scenario} did not finish within {limit}.\nstdout:\n{await stdout}\nstderr:\n{await stderr}");
         }
 
         var outcome = process.ExitCode switch
