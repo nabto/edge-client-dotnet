@@ -24,3 +24,5 @@ jobs:
         run: python3 build-scripts/changelog.py check
       - name: Test changelog.py
         run: python3 build-scripts/test_changelog.py -v
+      - name: Test release.py
+        run: python3 build-scripts/test_release.py -v

@@ -1,0 +1,96 @@
+name: Release
+
+# Checks, tests and prepares a release; see RELEASING.md. Run it on releases/X.Y (or on main, for a
+# preview) with the version. A dry run stops after the checks and the tests.
+#
+# Until the Release App (sc-5361) can create tags here, the last job prints the command which
+# creates the tag and the GitHub release, and a maintainer runs it. The checks are in
+# build-scripts/release.py, so this stays a thin caller, like a caller of a shared release workflow.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version, e.g. 0.12.0 or 0.12.0-preview.1
+        required: true
+        type: string
+      dry-run:
+        description: Only check and test
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check ${{ inputs.version }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # To read the commit's CI runs.
+      actions: read
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test release.py
+        run: python3 build-scripts/test_release.py -v
+      # The version, the branch, the tag, CHANGELOG.md and changelog.d/, the native libraries, and
+      # the CI runs of the commit.
+      - name: Check that ${{ inputs.version }} can be released
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 build-scripts/release.py check "$VERSION" --branch "$GITHUB_REF_NAME" --sha "$GITHUB_SHA"
+      - name: Release notes
+        run: |
+          python3 build-scripts/release.py notes "$VERSION" > release-notes.md
+          { echo "## Release notes for $VERSION"; echo; cat release-notes.md; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-notes
+          path: release-notes.md
+
+  # The tests again, now, against the test devices.
+  test:
+    needs: check
+    uses: ./.github/workflows/build_and_test.yml
+
+  consumer-app:
+    needs: check
+    uses: ./.github/workflows/consumer_app.yml
+
+  release:
+    name: Release ${{ inputs.version }}
+    needs: [check, test, consumer-app]
+    if: ${{ !inputs.dry-run }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Approval by a maintainer, when the environment has required reviewers.
+    environment: release
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-notes
+      - name: Print the command which creates the release
+        run: |
+          command=$(python3 build-scripts/release.py command "$VERSION" --sha "$GITHUB_SHA" --notes-file release-notes.md)
+          {
+            echo "## Create the release"
+            echo
+            echo "$VERSION passed every check. A maintainer creates the tag and the GitHub release with:"
+            echo
+            echo '```'
+            echo "gh run download $GITHUB_RUN_ID --repo $GITHUB_REPOSITORY --name release-notes"
+            echo "$command"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "$command"
