@@ -1,7 +1,7 @@
 namespace Nabto.Edge.ClientIam.Impl;
 
 using Nabto.Edge.Client;
-using PeterO.Cbor;
+using System.Formats.Cbor;
 using System.Text;
 
 // Maps CoAP responses to results or IamExceptions.
@@ -70,7 +70,7 @@ internal static class Responses
     /// Checks the status and decodes the CBOR payload with <paramref name="decode"/>. Malformed CBOR,
     /// a missing required value or a value of the wrong type is <see cref="IamError.CannotParseResponse"/>.
     /// </summary>
-    public static T Decode<T>(CoapResponse r, Func<CBORObject, T> decode)
+    public static T Decode<T>(CoapResponse r, Func<CborReader, T> decode)
     {
         CheckStatus(r);
         if (r.ContentFormat is null)
@@ -87,7 +87,14 @@ internal static class Responses
         }
         try
         {
-            return decode(CBORObject.DecodeFromBytes(r.Payload.ToArray()));
+            // Lax: accept any well-formed CBOR the device may send, e.g. indefinite lengths.
+            var reader = new CborReader(r.Payload, CborConformanceMode.Lax);
+            var result = decode(reader);
+            if (reader.BytesRemaining != 0)
+            {
+                throw new IamException("The response has data after the CBOR value", IamError.CannotParseResponse);
+            }
+            return result;
         }
         catch (Exception e) when (e is not IamException)
         {

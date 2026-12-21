@@ -3,7 +3,6 @@ namespace Nabto.Edge.ClientIam.Tests;
 using Nabto.Edge.Client;
 using Nabto.Edge.Client.Impl;
 using Nabto.Edge.Client.Tests;
-using PeterO.Cbor;
 
 // IamUtil findings of the December 2026 code review (IDs as in the redesign plan). See
 // NabtoClient.Tests/RegressionTest.cs for the conventions.
@@ -35,7 +34,7 @@ public class RegressionTest
     [Trait("Regression", "B21")]
     public async Task UserWithoutUsernameIsCannotParseResponse()
     {
-        var payload = CBORObject.NewMap().Add("Role", "Administrator").EncodeToBytes();
+        var payload = TestCbor.Encode(TestCbor.Map(("Role", "Administrator")));
         var connection = new FakeConnection(new FakeCoapResponse(205, CoapContentFormat.ApplicationCbor, payload));
         var ex = await Assert.ThrowsAsync<IamException>(() => new IamClient(connection).GetCurrentUserAsync());
         Assert.Equal(IamError.CannotParseResponse, ex.Error);
