@@ -47,7 +47,8 @@ git add external/edge-client-dotnet
 ```
 
 Releases are listed on the
-[releases page](https://github.com/nabto/edge-client-dotnet/releases).
+[releases page](https://github.com/nabto/edge-client-dotnet/releases), and
+[BRANCHES.md](BRANCHES.md) shows which versions are supported.
 
 ## Quick start
 
@@ -149,4 +150,4 @@ that the remote test devices are attached, so a failure there means the test
 devices are down, not the code.
 
 A change worth mentioning to users adds an entry to [changelog.d/](changelog.d)
-in the same PR.
+in the same PR. Releases are made as described in [RELEASING.md](RELEASING.md).
