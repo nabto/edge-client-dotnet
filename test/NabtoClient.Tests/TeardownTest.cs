@@ -6,6 +6,7 @@ namespace Nabto.Edge.Client.Tests;
 
 // DisposeAsync closes gracefully and never throws; Dispose stops at once. Whether a close was made
 // is seen in the SDK's trace log, which names each API call.
+[Collection(LocalPortsCollection.Name)]
 public class TeardownTest
 {
     private sealed class MessageLogger : ILogger
