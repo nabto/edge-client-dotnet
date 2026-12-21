@@ -3,10 +3,11 @@ using Xunit;
 namespace Nabto.Edge.Client.Tests;
 
 // Operations on a stopped client must fail with STOPPED instead of hanging. The timeouts make a
-// hang fail the test.
+// hang fail the test. They include connecting to a remote test device, which can take most of a
+// minute on a loaded CI runner.
 public class ClientStopTest
 {
-    private const int Timeout = 20000;
+    private const int Timeout = 120000;
 
     private static async Task<(INabtoClient, INabtoConnection)> ConnectAsync(TestDevice device)
     {
