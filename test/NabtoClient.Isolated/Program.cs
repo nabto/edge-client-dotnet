@@ -191,10 +191,22 @@ static class Scenarios
         using var client = NabtoClient.Create();
         for (int i = 0; i < rounds; i++)
         {
-            var connection = await ConnectAsync(client);
-            await connection.CloseAsync();
-            connection.Dispose();
+            // Each step is reported, so a scenario which hangs on CI shows which step it hung in.
+            var connection = await Step($"round {i}: connect", () => ConnectAsync(client));
+            await Step($"round {i}: close", () => connection.CloseAsync());
+            await Step($"round {i}: dispose", () => { connection.Dispose(); return Task.CompletedTask; });
         }
+    }
+
+    private static async Task Step(string name, Func<Task> step) => await Step(name, async () => { await step(); return true; });
+
+    private static async Task<T> Step<T>(string name, Func<Task<T>> step)
+    {
+        var started = System.Diagnostics.Stopwatch.StartNew();
+        Console.WriteLine($"{DateTime.UtcNow:HH:mm:ss.fff} {name}");
+        var result = await step();
+        Console.WriteLine($"{DateTime.UtcNow:HH:mm:ss.fff} {name}: done after {started.ElapsedMilliseconds} ms");
+        return result;
     }
 
     // B25: WriteAsync did not use its native buffer after awaiting the write, so in Release builds
